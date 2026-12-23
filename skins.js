@@ -119,6 +119,13 @@ const SKINS=[
   {name:'Letterboxd',sw:['#00e054','#ff8000'],hue:135,tint:[46,204,102],amt:.28},
   {name:'Estreno',sw:['#d13b56','#ffe6be'],hue:340,tint:[212,62,88],amt:.28},
   {name:'Cine Noir',sw:['#454d63','#e8d5a8'],hue:220,tint:[78,86,112],amt:.36}
+ ],
+ // 13 Moya
+ [
+  {name:'Fiesta',sw:['#ffffff','#ff44aa']},
+  {name:'Neón',sw:['#5ee5fe','#c47dff'],hue:195,tint:[86,220,255],amt:.28},
+  {name:'GTA Hub',sw:['#6d4aff','#2c5cff'],hue:245,tint:[105,82,245],amt:.32},
+  {name:'Dorado',sw:['#ffd338','#ff6924'],hue:42,tint:[250,198,52],amt:.30}
  ]
 ];
 
@@ -249,6 +256,8 @@ function prewarmMatchSkins(){
     if(id===4&&typeof marucaAerialSheet!=='undefined')list.push(marucaAerialSheet);
    }else if(id===12&&typeof belenSheets!=='undefined'){
     list.push(belenSheets[0],belenSheets[1]);
+   }else if(id===13&&typeof moyaSheets!=='undefined'){
+    list.push(moyaSheets[0]);
    }
    for(const img of list)if(img?.naturalWidth)skinSheet(img,id);
   });

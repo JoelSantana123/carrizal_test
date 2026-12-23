@@ -11,6 +11,7 @@ function ledgeStamina(f){
  case 3:return f.crutch?3.4:2.1; // Carmen: engancha la muleta; sin ella aguanta poco
  case 4:return 3.0; // Maruca: tía mayor, se cansa pronto
  case 12:return 3.8; // Belén
+ case 13:return 3.9; // Moya
  default:return 3.6
  }
 }
@@ -28,6 +29,7 @@ function ledgeAttackSpec(f){
   :{title:'Almohada de borde',pose:'pillow',duration:.52,damage:7,reach:82,lift:205,inv:.26,sfx:'pillow'};
  case 4:return {title:'Paño de borde',pose:'rise',duration:.56,damage:11,reach:104,lift:195,inv:.27,sfx:'open'};
  case 12:return {title:'Latigazo de borde',pose:'filmWhip',duration:.48,damage:11,reach:118,lift:190,inv:.26,sfx:'whizz'};
+ case 13:return {title:'Patada de borde',pose:'cross',duration:.48,damage:11,reach:104,lift:190,inv:.26,sfx:'whizz'};
  default:return {title:'Ataque de borde',pose:'hook',duration:.48,damage:10,reach:95,lift:180,inv:.25,sfx:'swing'}
  }
 }
@@ -194,6 +196,7 @@ const climbScale=[
  [.51,.46,.44],[.49,.44,.43],[.49,.345,.345],[.49,.49,.49]
 ];
 function hangDepth(f){
+ if(f.p.id===13)return 128;
  if(f.p.id===12)return 126;
  if(f.p.id===11)return 65;
  if(f.p.id===10)return 112;
@@ -219,9 +222,9 @@ function advanceClimb(f,dt){
 function drawGrip(f,side,n,angle,dx=0,dy=0){
  const prevSkin=_drawSkin;_drawSkin=f.skin||0;
  try{
- if(f.p.id===12){
+ if(f.p.id===12||f.p.id===13){
   ctx.save();ctx.translate(decks[0][side<0?0:1]-side*dx,300+dy);ctx.rotate(angle);
-  fighter(f.p,0,[126,68,12][n],2,-side,['hang','jump','duck'][n],0,0,false,false,f);ctx.restore();return
+  fighter(f.p,0,[f.p.id===13?128:126,68,12][n],2,-side,['hang','jump','duck'][n],0,0,false,false,f);ctx.restore();return
  }
  if(f.p.id===10){
   ctx.save();ctx.translate(decks[0][side<0?0:1]-side*dx,300+dy);ctx.rotate(angle);

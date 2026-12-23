@@ -87,7 +87,7 @@ function brain(f,b,dt){
  if(d<(f.p.id===3&&f.crutch?128:84)&&Math.abs(f.y-b.y)<75){
  if(r<.17)f.block=.24;else if(r>.87&&f.ground&&!f.cd[3])use(10);else use(r<.49?4:5)
  }else if(f.ground&&r<(f.p.id===4?.58:.42)){
- const i=f.p.id===12?(d<195?0:r<.62?2:3):f.p.id===11?(d<155&&r<.35?3:b.stain||r<.5?0:2):f.p.id===10?(d<165?0:r<.52?2:3):f.p.id===9?(r<.52?0:2):f.p.id===8?(d>170&&!f.cd[2]&&r<.55?2:0):f.p.id===7?(r<.62?0:2):f.p.id===6?(d>120?2:0):f.p.id===5?(r<.68?0:2):f.p.id===4?(r<.36?0:r<.72?2:3):f.p.id===3?(r<.4?0:r<.78?2:3):f.p.id===2?(d<160&&r<.22?2:r<.5?0:3):f.p.id<=1?(f.damage>55&&r<.09?3:r<.24?2:0):(f.damage>55&&r<.09?2:r<.24?0:1);
+ const i=f.p.id===13?(d<165?0:r<.58?2:3):f.p.id===12?(d<195?0:r<.62?2:3):f.p.id===11?(d<155&&r<.35?3:b.stain||r<.5?0:2):f.p.id===10?(d<165?0:r<.52?2:3):f.p.id===9?(r<.52?0:2):f.p.id===8?(d>170&&!f.cd[2]&&r<.55?2:0):f.p.id===7?(r<.62?0:2):f.p.id===6?(d>120?2:0):f.p.id===5?(r<.68?0:2):f.p.id===4?(r<.36?0:r<.72?2:3):f.p.id===3?(r<.4?0:r<.78?2:3):f.p.id===2?(d<160&&r<.22?2:r<.5?0:3):f.p.id<=1?(f.damage>55&&r<.09?3:r<.24?2:0):(f.damage>55&&r<.09?2:r<.24?0:1);
  if(!f.cd[i])use(7+i)
  }
 }
@@ -141,6 +141,7 @@ function updateFighter(f,b,dt){
  if(f.move?.dunkLink)tryAlbaDunk(f,cpu);
  if(f.p.id===7&&!f.stun&&f.move?.name==='serveTray'&&f.queue[0]?.n===7&&dropTray(f))f.queue.shift();
  if(f.move?.name==='instaStone')belenStoneCancel(f,cpu);
+ if(f.move?.name==='moyaScooter')moyaScooterCancel(f,cpu);
  if(f.move?.name==='rescue')updateRescue(f,b,axis,down,dt);
  const ready=!f.stun&&!f.move&&!f.pharma&&!f.lag&&!f.shieldStun;
  const defend=r?rem.guard:gp?.active?gp.guard:useKb?key(6):false;
@@ -218,7 +219,7 @@ function updateFighter(f,b,dt){
   f.vx=cpu&&b?Math.sign(b.x-f.x)*260:0
  }
  const speed=recovering(f,11)||f.lag||f.move?.name==='dunk'?0:f.pharma>0?f.p.speed*1.35:spinning?f.p.speed*1.28:(f.move?.skill!=null||f.stun||f.guard||f.duck||f.move&&f.ground?0:f.p.speed*1.52*(f.cameraMode?.68:1)*(f.rush?1.23:1)*(f.slow?.38:1));
- const steer=f.carrying?.39:recovering(f,1)?.45:recovering(f,5)?.42:recovering(f,6)?.40:recovering(f,7)?.35:recovering(f,8)?.45:recovering(f,12)?.42:recovering(f,0)?1.16:1;
+ const steer=f.carrying?.39:recovering(f,1)?.45:recovering(f,5)?.42:recovering(f,6)?.40:recovering(f,7)?.35:recovering(f,8)?.45:recovering(f,12)||recovering(f,13)?.42:recovering(f,0)?1.16:1;
  const charging=f.cpuCharge?saturate((elapsed-f.cpuCharge.start)/.93)+.001:!f.carrying&&!cpu&&ready&&f.ground&&!f.duck&&!f.guard&&curCharge;
  if(charging>=1&&!f.charged)sound("ready");f.charged=charging>=1;
  const stride=footwork(f,axis,dt,charging);

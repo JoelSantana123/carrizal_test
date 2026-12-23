@@ -45,6 +45,7 @@ const heavySounds=[
  ['chola','campana','chola'], ['peso','gancho','peso'],
  ['ramas','ramas','ramas'], ['relleno','relleno','relleno'],
  ['talon','talon','talon'], ['pico','alas','alas'],
+ ['gancho','gancho','talon'],
  ['gancho','gancho','talon']
 ];
 const aerialSounds=[
@@ -54,7 +55,8 @@ const aerialSounds=[
  ['chola','chola','chola','peso'], ['gancho','patada','peso','peso'],
  ['patada','patada','talon','crujido'], ['orejas','felpa','relleno','relleno'],
  ['talon','talon','talon','talon'], ['alas','pico','alas','peso'],
- ['plastico','patada','talon','peso']
+ ['plastico','patada','talon','peso'],
+ ['patada','patada','talon','peso']
 ];
 function hitSfx(f,m,damage,block,strong){
  if(block)return 'guardia';
@@ -123,6 +125,12 @@ function hitSfx(f,m,damage,block,strong){
   if(n==='instaStone')return 'peso';
   if(n==='cineFlash')return 'cristal';
   if(n==='cineHolo')return 'palmas';
+  if(n==='lowKick'||n==='rise'||n==='rescue')return 'patada';
+  break;
+ case 13:
+  if(n==='moyaScooter')return 'metal';
+  if(n==='gtaHub')return 'peso';
+  if(n==='moyaKiss')return 'palmas';
   if(n==='lowKick'||n==='rise'||n==='rescue')return 'patada';
   break;
  }

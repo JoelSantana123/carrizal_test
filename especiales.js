@@ -61,11 +61,12 @@ function cast(f,i){
  f.move={name:s.name,airborne,deck:f.ground,time:0,duration:s.duration,skill:i,stage:0};
  f.cd[i]=s.name==='lift'?0:s.cool;f.chain=0;f.duck=false;f.vx=0;
  if(i===4)f.energy=0;
- notice(f,i===4?(['BARRAS DEL BARRIO','PUNTO DE ORO','LLUVIA DE GALLETAS!','RECETA DE FARMACIA!','LLUVIA DE ARRETRANCOS!','CUBATAZO!','REPIQUE!','IMPACTO!','JARDIN!','PELUCHES!','TRIPLE!','RELEVO!','ESTRENO 5 ESTRELLAS!'][f.p.id]||'FINAL'):skillName(f,i),s.duration);
+ notice(f,i===4?(['BARRAS DEL BARRIO','PUNTO DE ORO','LLUVIA DE GALLETAS!','RECETA DE FARMACIA!','LLUVIA DE ARRETRANCOS!','CUBATAZO!','REPIQUE!','IMPACTO!','JARDIN!','PELUCHES!','TRIPLE!','RELEVO!','ESTRENO 5 ESTRELLAS!','ESCUADRON ARCOIRIS!'][f.p.id]||'FINAL'):skillName(f,i),s.duration);
  sound(s.sfx||['swing','engine','open','jump','super','ok'][i])
 }
 function skillMotion(f,b){
  const m=f.move,a=m.time/m.duration;
+ if(f.p.id===13)return moyaCast(f,b,m,a);
  if(f.p.id===12)return belenCast(f,b,m,a);
  if(f.p.id===11)return flockCast(f,m,a);
  if(f.p.id===10)return albaSpecial(f,m,a);
@@ -100,6 +101,7 @@ function skillMotion(f,b){
 }
 function skillStrike(f,b){
  if(!b)return;
+ if(f.p.id===13)return moyaStrike(f,b,f.move,(b.x-f.x)*f.face,b.y-f.y);
  if(f.p.id===12)return belenStrike(f,b,f.move,(b.x-f.x)*f.face,b.y-f.y);
  if(f.p.id===11)return flockContact(f,b,f.move);
  if(f.p.id>=7)return;
@@ -146,6 +148,7 @@ function advanceShots(dt){
  if(winner)return false;
  const f=s.owner,b=nearestEnemy(f,s);
  s.time+=dt;
+ if(f.p.id===13)return moyaShot(s,b,dt,spawn);
  if(f.p.id===12)return belenShot(s,b,dt,spawn);
  if(f.p.id===11)return flockShot(s,dt);
  if(f.p.id===10)return advanceBasketball(s,dt);
@@ -203,6 +206,7 @@ function hurtHeight(f){
 function drawShots(){
  for(const s of shots){
  if(s.name==='bin'||s.name==='spill'){drawBin(s);continue}
+ if(s.owner.p.id===13){drawMoyaShot(s);continue}
  if(s.owner.p.id===12){drawBelenShot(s);continue}
  if(s.owner.p.id===11){drawFlockShot(s);continue}
  if(s.owner.p.id===10){basketball(s.x,s.y,s.time*15*s.dir,s.strong?15:11);continue}

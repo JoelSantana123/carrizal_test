@@ -1,5 +1,5 @@
 'use strict';
-const rescueNames=['Cuaderno','Remate','Papelera','Almohada','Paño','Trago','Ascenso','Impulso','Brote','Taburete','Mate','Planeo','Carlo'];
+const rescueNames=['Cuaderno','Remate','Papelera','Almohada','Paño','Trago','Ascenso','Impulso','Brote','Taburete','Mate','Planeo','Carlo','Forzudos'];
 const rescueSheet=new Image();
 rescueSheet.src='personajes/rescates.png';
 const rescueCells=[
@@ -12,6 +12,7 @@ function startRescue(f,axis){
  if(!f.rescue){notice(f,'ATERRIZA PRIMERO',.45);return}
  const id=f.p.id;
  f.rescue=false;f.chain=0;f.duck=false;
+ if(id===13)return moyaRescue(f,axis);
  if(id===12)return belenRescue(f,axis);
  if(id===11){
   f.face=axis||f.face;

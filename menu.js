@@ -1,6 +1,6 @@
 'use strict';
 const menuRed='#ff4b3e',menuGold='#ffd338',menuBlue='#4edbfb';
-const menuColors=['#ed5343','#6c59cb','#118876','#c35685','#427ad4','#dd661a','#9d51b8','#24817c','#ca3954','#398ad9','#614bb9','#167d99','#2b6e8c'];
+const menuColors=['#ed5343','#6c59cb','#118876','#c35685','#427ad4','#dd661a','#9d51b8','#24817c','#ca3954','#398ad9','#614bb9','#167d99','#2b6e8c','#d93f94'];
 function menuShape(color,...points){
  ctx.beginPath();
  for(let i=0;i<points.length;i+=2)ctx.lineTo(points[i],points[i+1]);
@@ -29,7 +29,7 @@ function menuSound(x,y){
 function titleMenu(t){
  menuPanel(0,0,640,360,'#213365','#090e27');
  const cycle=Math.floor(age/8)%5;
- const trio=[[0,10,9],[7,2,8],[1,11,4],[5,3,6],[12,0,1]][cycle];
+ const trio=[[0,10,9],[7,2,8],[1,11,4],[5,3,6],[12,13,0]][cycle];
  for(let i=0;i<3;i++){
   const id=trio[i],x=311+i*112;
   ctx.save();
@@ -42,7 +42,7 @@ function titleMenu(t){
   const [cx,cy,height]=[
    [423,425,373],[407,425,373],[386,323,295],[485,425,373],
    [628,409,341],[405,425,373],[633,413,346],[394,425,373],
-   [590,423,330],[614,365,293],[480,393,378],[462,295,352],[408,425,368]
+   [590,423,330],[614,365,293],[480,393,378],[462,295,352],[408,425,368],[410,425,368]
   ][id];
   fighter(roster[id],cx,cy,height,i===1?1:-1,'idle',0,t+i);
   menuPanel(x-40,212,210,129,'#0c112500','#090e27');

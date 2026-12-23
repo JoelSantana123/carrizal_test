@@ -37,8 +37,8 @@ const joelCells=[
  [150,607,219,277,242],[421,605,337,258,630],[875,603,202,265,956],
  [163,908,206,230,260],[501,889,218,335,606],[860,938,237,226,977]
 ];
-function airRowNames(p){return [['Gancho','Puño','Talón','Pisotón'],airRows,nalaAirRows,carmenAirRows,marucaAirRows,['Barrido','Botellazo','Talón','Pisotón'],['Chola','Cholazo','Chola voladora','Pisoton'],['Gancho','Patada','Culazo','Sentada'],['Patada','Voladora','Talón','Nachos'],['Orejazo','Puño','Doble patada','Meteoro'],['Doble alta','Doble frente','Doble atrás','Doble baja'],['Despegue','Picotazo','Aletazo','Picado'],['Pértiga','Patada','Talón','Picado']][p.id]}
-function hasCustomAir(p){return p.id>=0&&p.id<=12}
+function airRowNames(p){return [['Gancho','Puño','Talón','Pisotón'],airRows,nalaAirRows,carmenAirRows,marucaAirRows,['Barrido','Botellazo','Talón','Pisotón'],['Chola','Cholazo','Chola voladora','Pisoton'],['Gancho','Patada','Culazo','Sentada'],['Patada','Voladora','Talón','Nachos'],['Orejazo','Puño','Doble patada','Meteoro'],['Doble alta','Doble frente','Doble atrás','Doble baja'],['Despegue','Picotazo','Aletazo','Picado'],['Pértiga','Patada','Talón','Picado'],['Orejas','Patada','Talón','Taconazo']][p.id]}
+function hasCustomAir(p){return p.id>=0&&p.id<=13}
 function drawAerial(p,row,x,y,dir,phase,flash,f){
  if(p.id===0){
   const img=skinSheet(joelSheet,0,'air');
@@ -74,6 +74,7 @@ function airType(f,a){
  return a.zone==='up'?0:a.zone==='down'?3:a.dir===f.face?1:2
 }
 function startAir(f,a){
+ if(f.p.id===13)return moyaAir(f,airType(f,a),a.dir);
  if(f.p.id===12)return belenAir(f,airType(f,a),a.dir);
  if(f.p.id===11)return flockAir(f,a.zone==='near'?4:airType(f,a));
  const row=f.p.id===10&&a.zone==='near'?1:airType(f,a);
@@ -137,6 +138,7 @@ function startAir(f,a){
  f.chain=0;sound('swing')
 }
 function airContact(f,b,m){
+ if(f.p.id===13)return moyaAirHit(f,b,m);
  if(f.p.id===12)return belenAirHit(f,b,m);
  if(f.p.id===11)return flockContact(f,b,m);
  if(f.p.id===10)return albaAirHit(f,b,m);
