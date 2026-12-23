@@ -1,6 +1,9 @@
 'use strict';
 // The host simulates both fighters. Only inputs travel back from player two.
-const net={side:0,paired:false,invite:'',code:'',status:'',ping:0,round:0,seq:0,remote:{},sounds:[],poll:0};
+function emptyRemote(seq=0){
+ return {seq,at:0,a:{dir:players[1]?.face||-1,axis:0,zone:'near'},down:false,guard:false,jumpHeld:false,spring:false,bite:false,lift:false,glide:false,charging:0}
+}
+const net={side:0,paired:false,invite:'',code:'',status:'',ping:0,round:0,seq:0,remote:emptyRemote(),sounds:[],poll:0};
 const online=()=>mode==='online';
 const mine=()=>online()?net.side:0;
 const remote=f=>online()&&f.i===1&&!net.side;
@@ -233,7 +236,7 @@ function picked(i,id,skin=0){
  else if(!i){net.status='ESPERANDO AL RIVAL';change('waiting')}
 }
 function netRound(){
- net.round++;net.lastState=0;net.sounds=[];net.remote={};net.votes=[false,false];
+ net.round++;net.lastState=0;net.sounds=[];net.remote=emptyRemote();net.votes=[false,false];
  netSend({k:'round',round:net.round,choices,skins:choiceSkins,stage});change('vs')
 }
 function vote(i,v){
@@ -244,7 +247,7 @@ function vote(i,v){
 }
 function pauseOnline(on){
  if(page!==(on?'fight':'pause'))return;
- net.remote={};change(on?'pause':'fight')
+ net.remote=emptyRemote(net.remote.seq||0);change(on?'pause':'fight')
 }
 function onlineAction(n){
  if(page==='select'){
@@ -293,7 +296,8 @@ function backOnline(){
 }
 function sendControls(action){
  if(!online()||!net.side||page!=='fight')return;
- const f=players[1],a=aim(f),gp=typeof padInput==='function'?padInput(0):null;
+ const f=players[1];if(!f)return;
+ const a=aim(f),gp=typeof padInput==='function'?padInput(mine()):null;
  netSend({k:'input',round:net.round,seq:++net.seq,axis:gp?.active?gp.axis:a.axis,down:gp?.active?gp.down:keys.has('KeyS'),
   guard:gp?.active?gp.guard:keys.has('KeyR'),jumpHeld:gp?.active?gp.jumpHeld:keys.has('Space'),
   spring:springHeld(),bite:biteHeld(),lift:flightHeld(),glide:glideHeld(),charging:chargeLevel(),
@@ -324,16 +328,19 @@ function applyState(m){
  net.lastState=m.seq;
  if(page==='vs')startFight();
  m.fighters.forEach((s,i)=>{
-  const f=players[i];if(i===1&&(f.lives!==s.lives||s.stun))held=null;
+  const f=players[i];if(!f)return;
+  if(i===1&&(f.lives!==s.lives||s.stun))held=null;
   const prevX=f.x,prevY=f.y,sameLife=f.lives===s.lives&&Number.isFinite(prevX)&&Number.isFinite(prevY);
   for(const k of ['climb','move','ledge','flight','exit','ground','hitBy'])if(!(k in s))f[k]=null;
   for(const k of ['carrying','pausedHit','sky','gliding','plushReady','cameraMode'])if(!(k in s))f[k]=false;
   for(const k of ['load','stop','recoil','lag','land','brake','jumpFX','stride','smokeAt','plushFill','shieldStun'])if(!(k in s))f[k]=0;
   Object.assign(f,s,{p:roster[s.id],ground:s.gIdx>=0?(decks[s.gIdx]||null):null});
-  f._netX=s.x;f._netY=s.y;
+  if(!Number.isFinite(f.x))f.x=Number.isFinite(prevX)?prevX:320;
+  if(!Number.isFinite(f.y))f.y=Number.isFinite(prevY)?prevY:300;
+  f._netX=f.x;f._netY=f.y;
   // Smooth client interpolation unless teleporting / respawning!
-  if(sameLife&&Math.hypot(s.x-prevX,s.y-prevY)<150){
-   f.x=prevX+(s.x-prevX)*.38;f.y=prevY+(s.y-prevY)*.38
+  if(sameLife&&Math.hypot(f.x-prevX,f.y-prevY)<150){
+   f.x=prevX+(f.x-prevX)*.38;f.y=prevY+(f.y-prevY)*.38
   }
  });
  shots=m.projectiles.map(s=>({...s,owner:players[s.owner],launchedBy:players[s.by]}));
@@ -394,7 +401,7 @@ function receive(data,server){
 function networkFrame(ms){
  if(!online()||!net.paired)return;
  if(ms>(net.nextPing||0)){net.nextPing=ms+1200;netSend({k:'ping',t:performance.now()},true)}
- if(!net.side&&ms-net.remote.at>400)net.remote={seq:net.remote.seq};
+ if(!net.side&&net.remote.at&&ms-net.remote.at>400)net.remote=emptyRemote(net.remote.seq||0);
  if(page==='fight'||page==='ko'){
   if(ms>(net.nextSend||0)){
    net.nextSend=ms+(page==='ko'?220:24);

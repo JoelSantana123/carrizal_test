@@ -17,21 +17,24 @@ const teamName=i=>sideOf(i)?'AZUL':'ROJO';
 const competitors=()=>players.filter(f=>f.lives>0);
 const enemies=(f,b)=>b.lives>0&&sideOf(f.i)!==sideOf(b.i);
 function nearestEnemy(f,point=f){
- let best,score=Infinity;
+ let best,fallback,score=Infinity;
  for(const b of players){
   if(!enemies(f,b))continue;
+  if(!fallback)fallback=b;
   const dx=b.x-point.x,dy=b.y-point.y;
   const d=dx*dx+(point===f?dy:Math.max(0,-dy,dy-hurtHeight(b)))**2;
   if(d<score){score=d;best=b}
  }
- return best
+ return best||fallback
 }
 // Los impactos son independientes, pero los objetos y el impulso del ataque se crean una sola vez.
 function strikeGroup(f,active){
  const m=f.move;
  if(!m||m.hit&&!m.contacts)return;
  if(players.length===2||m.name==='bite'){
-  strike(f,nearestEnemy(f));return
+  const target=nearestEnemy(f);
+  if(target)strike(f,target);
+  return
  }
  m.contacts??=[];
  let anyHit=!!m.hit;

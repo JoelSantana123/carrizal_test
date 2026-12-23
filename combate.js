@@ -120,7 +120,7 @@ function updateFighter(f,b,dt){
   f.move=null;f.queue=f.queue.filter(q=>q.n===2)
  }
  if(!cpu&&!r&&!f.move&&!f.queue.some(q=>q.n===13))throwAim=null;
- if(!f.move&&!f.stun&&(!hasCustomAir(f.p)||f.ground))f.face=!cpu&&(r||pointer.active||tactile)?aim(f).dir:f.x<b.x?1:-1;
+ if(!f.move&&!f.stun&&(!hasCustomAir(f.p)||f.ground))f.face=!cpu&&(r||pointer.active||tactile)?aim(f).dir:b?(f.x<b.x?1:-1):f.face;
  if(cpu){
   if(f.stun||f.move||!f.ground||f.carrying||f.pharma||f.lag)f.cpuCharge=null;
   if(f.cpuCharge){
@@ -133,9 +133,9 @@ function updateFighter(f,b,dt){
  }
  const gp=!cpu&&!r&&typeof padInput==='function'?padInput(f.i):null;
  const useKb=!cpu&&!r&&f.i===mine()&&!(gp&&gp.active);
- const axis=cpu?f.axis:r?(net.remote.a?.axis||0):gp?.active?gp.axis:useKb?Number(key(1))-Number(key(0)):0;
- const down=cpu?f.down:r?net.remote.down:gp?.active?gp.down:useKb?key(3):false;
- const jumpHeldNow=cpu?f.vy<-200:r?!!net.remote.jumpHeld:gp?.active?gp.jumpHeld:useKb?keys.has('Space'):false;
+ const axis=Number(cpu?f.axis:r?(net.remote.a?.axis||0):gp?.active?gp.axis:useKb?Number(key(1))-Number(key(0)):0)||0;
+ const down=!!(cpu?f.down:r?net.remote.down:gp?.active?gp.down:useKb?key(3):false);
+ const jumpHeldNow=!!(cpu?f.vy<-200:r?net.remote.jumpHeld:gp?.active?gp.jumpHeld:useKb?keys.has('Space'):false);
  f.queue=f.queue.filter(q=>q.until>elapsed);
  if(f.move?.name==='slide')albaCancel(f,cpu);
  if(f.move?.dunkLink)tryAlbaDunk(f,cpu);
@@ -151,7 +151,7 @@ function updateFighter(f,b,dt){
  f.shield=Math.min(100,f.shield+dt*(f.guard?-26:17));
  if(f.shield<=0){f.guard=false;f.shieldStun=0;f.stun=1;f.shield=40;notice(f,'SIN ESCUDO',1)}
  if((ready||f.move?.skill!=null&&f.move.name!=='instaStone')&&down&&!f.stun&&f.ground&&f.ground!==decks[0]&&!f.guard){f.drop=.15;f.ground=null;f.vy=160}
- const curCharge=r?net.remote.charging:gp?.active?gp.charging:useKb?chargeLevel():0;
+ const curCharge=Number(r?net.remote.charging:gp?.active?gp.charging:useKb?chargeLevel():0)||0;
  f.duck=!!(ready&&f.ground&&down&&!f.guard&&(cpu||!curCharge));
  if(ready&&!f.cpuCharge&&f.queue.length&&(!f.guard||[13,14,2].includes(f.queue[0].n))){
  const q=f.queue.shift(),n=q.n;
@@ -162,11 +162,11 @@ function updateFighter(f,b,dt){
   if(q.a)f.face=q.a.dir;
   if(n===15){throwCabinet(f,true);startRescue(f,axis)}
   else if([4,5,10].includes(n))throwCabinet(f);else notice(f,"GOLPE PARA LANZAR",.6)
- }else if(aerial)startAir(f,q.a||{dir:Math.sign(b.x-f.x),zone:b.y<f.y-50?"up":b.y>f.y+50?"down":"side"});else
+ }else if(aerial)startAir(f,q.a||{dir:b?Math.sign(b.x-f.x)||f.face:f.face,zone:b?(b.y<f.y-50?"up":b.y>f.y+50?"down":"side"):"side"});else
  if(!cpu&&[4,5,13,14,16,17].includes(n))directional(f,b,q);
  else if(n===15){
  if(f.p.id===10&&cpu)f.face=axis||f.face;
- if(f.p.id===1)f.face=axis||Math.sign(b.x-f.x)||f.face;
+ if(f.p.id===1)f.face=axis||(b?Math.sign(b.x-f.x):0)||f.face;
  startRescue(f,axis)
  }else if(n>=7&&n<=12)cast(f,n-7);
  else if(n>=18)return;
@@ -211,11 +211,11 @@ function updateFighter(f,b,dt){
  const bite=f.move?.name==='bite'?f.move:null;
  if(bite)nalaBite(f,bite,cpu?bite.time<.52:r?net.remote.bite:gp?.active?gp.bite:biteHeld());
  if(spinning){
-  const lift=cpu?b.y<f.y-20:r?net.remote.lift:gp?.active?gp.lift:flightHeld();
+  const lift=cpu?!!(b&&b.y<f.y-20):r?!!net.remote.lift:gp?.active?gp.lift:flightHeld();
   const max=f.move.name==='feast'?285:230;
   f.vy=down?230:lift?-max:-92;
   if(f.vy<0)f.ground=null;
-  f.vx=cpu?Math.sign(b.x-f.x)*260:0
+  f.vx=cpu&&b?Math.sign(b.x-f.x)*260:0
  }
  const speed=recovering(f,11)||f.lag||f.move?.name==='dunk'?0:f.pharma>0?f.p.speed*1.35:spinning?f.p.speed*1.28:(f.move?.skill!=null||f.stun||f.guard||f.duck||f.move&&f.ground?0:f.p.speed*1.52*(f.cameraMode?.68:1)*(f.rush?1.23:1)*(f.slow?.38:1));
  const steer=f.carrying?.39:recovering(f,1)?.45:recovering(f,5)?.42:recovering(f,6)?.40:recovering(f,7)?.35:recovering(f,8)?.45:recovering(f,12)?.42:recovering(f,0)?1.16:1;
@@ -319,6 +319,7 @@ function resolveClanks(active){
  }
 }
 function strike(f,b){
+ if(!b)return;
  const m=f.move;
  if(m?.name==='slide')return albaSlideHit(f,b,m);
  if(m?.row!=null)return airContact(f,b,m);

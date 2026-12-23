@@ -95,10 +95,11 @@ function skillMotion(f,b){
  if(m.name==='press'&&a>.52&&!m.stage){f.vx=286*f.face;m.stage++;sound('swing')}
  if(m.name==='ult'){
  if(a>.18&&!m.stage){f.vy=-391;f.vx=f.face*300;m.stage++;sound('jump')}
- if(a>.54&&m.stage===1){if(cpuSlot(f.i))f.face=f.x<b.x?1:-1;f.vx=f.face*420;m.stage++;sound('whizz')}
+ if(a>.54&&m.stage===1){if(cpuSlot(f.i)&&b)f.face=f.x<b.x?1:-1;f.vx=f.face*420;m.stage++;sound('whizz')}
  }
 }
 function skillStrike(f,b){
+ if(!b)return;
  if(f.p.id===12)return belenStrike(f,b,f.move,(b.x-f.x)*f.face,b.y-f.y);
  if(f.p.id===11)return flockContact(f,b,f.move);
  if(f.p.id>=7)return;

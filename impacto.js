@@ -27,7 +27,9 @@ function steerLaunch(f,axis,down){
  const v=f.flight;
  if(!v||v.turned||!f.stun)return;
  v.turned=true;
- const angle=(axis*.118+down*Math.sign(f.vx)*.061),c=Math.cos(angle),s=Math.sin(angle),x=f.vx;
+ const ax=Number(axis)||0,dn=down?1:0;
+ const angle=(ax*.118+dn*Math.sign(f.vx||0)*.061),c=Math.cos(angle),s=Math.sin(angle),x=f.vx;
+ if(!Number.isFinite(angle)||!Number.isFinite(x)||!Number.isFinite(f.vy))return;
  f.vx=x*c-f.vy*s;f.vy=x*s+f.vy*c
 }
 function flightPath(f){
