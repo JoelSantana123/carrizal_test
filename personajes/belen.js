@@ -50,26 +50,33 @@ function belenPortrait(x,y,w,h){
  ctx.restore()
 }
 
+function drawMiniStar(x,y,r,col,rot=0){
+ ctx.save();ctx.translate(x,y);ctx.rotate(rot);ctx.fillStyle=col;
+ ctx.beginPath();
+ for(let j=0;j<10;j++){
+  const ang=j*Math.PI/5-Math.PI/2,rad=j%2?r*.44:r;
+  const px=Math.cos(ang)*rad,py=Math.sin(ang)*rad;
+  if(j===0)ctx.moveTo(px,py);else ctx.lineTo(px,py)
+ }
+ ctx.closePath();ctx.fill();ctx.restore()
+}
+
 function drawLetterboxdBar(x,y,q,t){
  // 3 iconic Letterboxd dots (orange, green, cyan) + 5 stars filling green with charge!
  const dots=['#ff8000','#00e054','#40bcf4'];
+ const full=q>=.96;
  for(let i=0;i<3;i++){
-  const pulse=1+Math.sin(t*12+i*1.2)*.14;
+  const pulse=1+Math.sin(t*(full?20:12)+i*1.2)*(full?.22:.14);
   oval(ctx,x+(i-1)*15,y-14,5.5*pulse,5.5*pulse,ink);
-  oval(ctx,x+(i-1)*15,y-14,4.2*pulse,4.2*pulse,dots[i])
+  oval(ctx,x+(i-1)*15,y-14,4.2*pulse,4.2*pulse,full&&Math.sin(t*26+i)>0?paper:dots[i])
  }
  const stars=Math.max(1,Math.min(5,Math.ceil(q*5)));
- rect(ctx,x-35,y-5,70,11,ink);
+ rect(ctx,x-36,y-6,72,13,ink);
+ rect(ctx,x-34,y-4,68,9,'#141824');
  for(let i=0;i<5;i++){
   const sx=x-26+i*13,sy=y+.5,lit=i<stars;
-  ctx.fillStyle=lit?(q>=.96?'#8dff9c':'#00e054'):'#3c4459';
-  ctx.beginPath();
-  for(let j=0;j<10;j++){
-   const ang=j*Math.PI/5-Math.PI/2,rad=j%2?2.2:5;
-   const px=sx+Math.cos(ang)*rad,py=sy+Math.sin(ang)*rad;
-   if(j===0)ctx.moveTo(px,py);else ctx.lineTo(px,py)
-  }
-  ctx.closePath();ctx.fill()
+  const pop=lit&&i===stars-1?1+.18*Math.sin(t*18):1;
+  drawMiniStar(sx,sy,5.1*pop,lit?(full?'#9effac':'#00e054'):'#3c4459',full?Math.sin(t*10+i)*.15:0)
  }
 }
 
@@ -112,7 +119,9 @@ function belenSprite(x,y,scale,dir,pose,a,t,flash,f){
   ctx.restore();return
  }
 
- let sheetIdx=0,cellIdx=0,dx=0,dy=0,tilt=0,customScale=1;
+ let sheetIdx=0,cellIdx=0,dx=0,dy=0,tilt=0,sxScale=1,syScale=1,shearX=0,customScale=1;
+ let heavyInfo=null;
+ const lbCols=['#ff8000','#00e054','#40bcf4'];
 
  if(pose==='belenFlash'){
   sheetIdx=1;cellIdx=1;dx=-6*Math.sin(Math.PI*saturate(a*1.4));
@@ -132,10 +141,37 @@ function belenSprite(x,y,scale,dir,pose,a,t,flash,f){
    dy=-3*Math.abs(Math.sin((a||0)*Math.PI*2));
   }else{
    sheetIdx=0;cellIdx=14;
-   if(pose==='jump'||pose==='doubleJump'||pose==='fall')dy=-6;
+   if(pose==='idle'){
+    // Heavy cinema camera breathing + slight weight sway with grounded feet
+    const beat=t*3.5+(f?.i||0)*2;
+    syScale=1+Math.sin(beat)*.018+Math.sin(beat*2)*.005;
+    sxScale=1-Math.sin(beat)*.011;
+    shearX=-Math.sin(beat*.5)*.024;
+   }else if(pose==='jump'||pose==='doubleJump'||pose==='fall')dy=-6;
   }
  }else{
   switch(pose){
+  case 'idle':{
+   // Lively arcade fighting stance: grounded breathing, knee bounce, weight sway + periodic director framing gesture!
+   const beat=t*4.9+(f?.i||0)*2;
+   const cycle=(t+(f?.i||0)*1.9)%6.4;
+   const framing=cycle>5.65&&cycle<6.28&&(!f||f.ground&&!f.stun&&!f.move);
+   if(framing){
+    const u=Math.sin(Math.PI*(cycle-5.65)/.63);
+    cellIdx=15;
+    syScale=1+.022*u+Math.sin(beat)*.012;
+    sxScale=1-.012*u;
+    shearX=-.022*Math.sin(beat*.5);
+   }else{
+    cellIdx=0;
+    const breath=Math.sin(beat)*.024+Math.sin(beat*2)*.008;
+    const sway=Math.sin(beat*.5)*.038+Math.sin(beat+.7)*.012;
+    syScale=1+breath;
+    sxScale=1-breath*.55;
+    shearX=-sway;
+   }
+   break
+  }
   case 'walk':case 'run':{
    const wStep=((Math.floor((a||0)*4)%4)+4)%4;
    cellIdx=pose==='run'?[2,1,2,1][wStep]:[1,0,1,0][wStep];
@@ -144,11 +180,22 @@ function belenSprite(x,y,scale,dir,pose,a,t,flash,f){
   }
   case 'guard':case 'duck':case 'land':case 'brake':case 'evade':
    cellIdx=3;if(pose==='evade')tilt=.18*Math.sin(Math.PI*a);break;
-  case 'jab':cellIdx=a<.16||a>.8?0:4;dx=8*Math.sin(Math.PI*a);break;
-  case 'cross':case 'hook':case 'dashHit':
-   cellIdx=a<.16||a>.82?3:5;dx=12*Math.sin(Math.PI*a);break;
-  case 'rise':cellIdx=a<.16?3:a<.78?6:0;dy=-8*Math.sin(Math.PI*a);break;
-  case 'lowKick':cellIdx=a<.14?3:a<.76?7:3;dx=10*Math.sin(Math.PI*a);break;
+  case 'jab':{
+   const p=Math.sin(Math.PI*saturate(a));
+   cellIdx=a<.16||a>.8?0:4;dx=8*p;sxScale=1+.04*p;break
+  }
+  case 'cross':case 'hook':case 'dashHit':{
+   const p=Math.sin(Math.PI*saturate(a));
+   cellIdx=a<.16||a>.82?3:5;dx=12*p;sxScale=1+.06*p;syScale=1-.03*p;break
+  }
+  case 'rise':{
+   const p=Math.sin(Math.PI*saturate(a));
+   cellIdx=a<.16?3:a<.78?6:0;dy=-8*p;syScale=1+.05*p;break
+  }
+  case 'lowKick':{
+   const p=Math.sin(Math.PI*saturate(a));
+   cellIdx=a<.14?3:a<.76?7:3;dx=10*p;sxScale=1+.05*p;break
+  }
   case 'jump':case 'doubleJump':case 'fall':case 'rescue':
    cellIdx=8;if(pose==='fall')tilt=.07;break;
   case 'aerial1':case 'air':cellIdx=a<.16||a>.82?8:9;break;
@@ -161,12 +208,78 @@ function belenSprite(x,y,scale,dir,pose,a,t,flash,f){
    cellIdx=15;if(pose==='win'||pose==='taunt')dy=-Math.abs(Math.sin(t*7))*4;break;
   case 'lose':cellIdx=11;break;
   case 'grab':cellIdx=a<.5?4:5;break;
-  case 'charge':
-   cellIdx=3;dx=-4*saturate(a);tilt=-.05*saturate(a);break;
+  case 'charge':{
+   const k=heavyIndex(f?.chargeDir||'side'),q=saturate(a);
+   const vib=Math.sin(t*(48+q*42))*(.014+.022*q);
+   const pulse=Math.sin(t*18)*.018*q;
+   cellIdx=3;
+   if(k===1){
+    // Coiling down tightly before exploding upward into Plano Picado!
+    dx=Math.sin(t*76)*2.2*q;
+    syScale=.96-.11*q+pulse;
+    sxScale=1.03+.07*q-pulse;
+    shearX=.035*q+vib;
+   }else if(k===2){
+    // Low crouch coil preparing Corte Bajo sweep!
+    dx=-4*q+Math.sin(t*76)*2.4*q;
+    syScale=.94-.12*q+pulse;
+    sxScale=1.04+.08*q;
+    shearX=-.085*q+vib;
+   }else{
+    // Leaning back into coiled windup for Reseña 5★!
+    dx=-7*q+Math.sin(t*76)*2.4*q;
+    syScale=.97-.065*q+pulse;
+    sxScale=1.02+.05*q;
+    shearX=(.11+.05*q)+vib;
+   }
+   heavyInfo={mode:'charge',k,q};
+   break
+  }
   case 'powerHit':{
-   const k=f?.move?.k??0;
-   cellIdx=k===1?6:k===2?7:5;
-   dx=14*Math.sin(Math.PI*a);break
+   const m=f?.move,k=m?.k??0,q=m?.charge??0;
+   const u=m?((m.time-m.start)/(m.active||.12)):(a<.2?-.5:(a-.2)/.5);
+   const tail=m?saturate((m.time-m.start-m.active)/Math.max(.01,m.duration-m.start-m.active)):saturate((a-.7)/.3);
+   if(u<0){
+    // Crisp windup coil right before the strike connects!
+    cellIdx=3;
+    dx=k===0?-9:-4;
+    syScale=k===1?.86:.91;
+    sxScale=1.07;
+    shearX=k===0?.15:k===1?.05:-.08;
+   }else if(tail<.46){
+    const uClip=saturate(u),arc=4*uClip*(1-uClip);
+    cellIdx=k===1?6:k===2?7:5;
+    if(k===1){
+     // Explosive rising uppercut (Plano Picado)
+     dx=5*(uClip-.3);
+     dy=-(10+18*arc);
+     syScale=1+.12*arc;
+     sxScale=1-.04*arc;
+     tilt=(uClip-.45)*-.22;
+    }else if(k===2){
+     // Aggressive low sweep (Corte Bajo)
+     dx=15*(1-tail)+6*arc;
+     dy=3*arc;
+     sxScale=1+.11*arc;
+     syScale=1-.06*arc;
+     tilt=.06*arc;
+    }else{
+     // Full-body forward lunge (Reseña 5★)
+     dx=17*(1-tail)+8*arc;
+     dy=-4*arc;
+     sxScale=1+.12*arc;
+     syScale=1-.05*arc;
+     tilt=(uClip-.35)*.14;
+    }
+   }else{
+    // Follow-through deceleration & recovery to guard/stance!
+    cellIdx=tail>.78?0:3;
+    dx=7*(1-tail);
+    shearX=-.16*(1-tail);
+    syScale=.96+.04*tail;
+   }
+   heavyInfo={mode:'hit',k,q,u,tail,range:m?.range||104};
+   break
   }
   default:cellIdx=0
   }
@@ -181,16 +294,92 @@ function belenSprite(x,y,scale,dir,pose,a,t,flash,f){
 
  ctx.save();ctx.translate(x,y);ctx.scale(dir,1);ctx.imageSmoothingEnabled=true;
 
- // Letterboxd charge UI & attack trail
- if(pose==='charge'){
-  drawLetterboxdBar(0,-152,saturate(a),t);
- }else if(pose==='powerHit'&&a>.15&&a<.78){
-  const u=Math.sin(Math.PI*saturate((a-.15)/.63));
-  const cols=['#ff8000','#00e054','#40bcf4'];
-  ctx.save();ctx.globalAlpha=.72*u;
-  for(let i=0;i<3;i++){
-   ctx.strokeStyle=cols[i];ctx.lineWidth=4-i*.6;
-   ctx.beginPath();ctx.arc(16,-78,56+i*10,-1.05,1.05);ctx.stroke()
+ // Back-layer charge aura & converging Letterboxd energy particles!
+ if(heavyInfo?.mode==='charge'){
+  const {k:hk,q}=heavyInfo;
+  const cy=-h*(hk===2?.30:.52),cx=hk===0?-22:0;
+  ctx.save();
+  for(let j=0;j<10;j++){
+   const p=(j*.1+t*(1+q*1.1))%1,ang=j*2.4+t*2.4,dist=(1-p)*62+14;
+   ctx.globalAlpha=p*(.55+.45*q);
+   const col=q>=.98?paper:lbCols[j%3];
+   line(ctx,cx+Math.cos(ang)*dist,cy+Math.sin(ang)*dist,cx+Math.cos(ang)*(dist+13),cy+Math.sin(ang)*(dist+13),col,3)
+  }
+  ctx.globalAlpha=.85;
+  ctx.strokeStyle=q>=.98?paper:lbCols[Math.floor(t*8)%3];ctx.lineWidth=3;
+  ctx.beginPath();ctx.arc(0,cy,h*.55+Math.sin(t*18)*2,-1.57,6.28*q-1.57);ctx.stroke();
+  // Ground tension lines beneath her sneakers
+  for(const sd of [-1,1]){
+   const lh=10+q*(14+Math.sin(t*22)*4);
+   line(ctx,sd*36,-3,sd*44,-lh,q>=.98?paper:lbCols[sd>0?2:0],2.5)
+  }
+  ctx.restore();
+ }
+
+ // Draw Belén with grounded transform (scale + shear + offset + tilt)
+ ctx.save();
+ ctx.translate(dx,dy);
+ ctx.transform(sxScale,0,shearX,syScale,0,0);
+ if(tilt)ctx.rotate(tilt);
+ const chargeFlash=heavyInfo?.mode==='charge'&&heavyInfo.q>=.97&&Math.sin(t*36)>.2;
+ const strikeFlash=heavyInfo?.mode==='hit'&&heavyInfo.u>=0&&heavyInfo.u<.28;
+ drawWithFlash(flash||chargeFlash||strikeFlash,()=>ctx.drawImage(img,sx*sRatio,sy*sRatio,w*sRatio,ch*sRatio,(sx-piv)*k,-ch*k,w*k,ch*k),chargeFlash?.45:.9);
+ ctx.restore();
+
+ // Blinking red REC light when holding cinema camera in stance!
+ if(cam&&pose==='idle'){
+  const blink=Math.sin(t*6)>-.15;
+  if(blink){
+   oval(ctx,34,-99,3.2,3.2,'#ff2b45');
+   oval(ctx,34,-99,1.5,1.5,'#ffd4db')
+  }
+ }
+
+ // Front-layer Letterboxd Charge UI & Heavy Attack VFX!
+ if(heavyInfo?.mode==='charge'){
+  drawLetterboxdBar(0,-152,heavyInfo.q,t);
+ }else if(heavyInfo?.mode==='hit'&&heavyInfo.u>=0&&heavyInfo.tail<.52){
+  const {k:hk,q,u,tail,range}=heavyInfo;
+  const uClip=saturate(u),fade=Math.max(0,1-tail*1.9);
+  ctx.save();
+  if(hk===1){
+   // Plano Picado: dramatic rising Letterboxd 3-color arc + 5★ burst at the apex!
+   ctx.globalAlpha=.84*fade;
+   for(let j=0;j<3;j++){
+    ctx.strokeStyle=lbCols[j];ctx.lineWidth=5-j*.9;
+    ctx.beginPath();ctx.arc(8,-range+84,106-j*7,-.42-uClip*2.35,-.42-uClip*2.35+1.18);ctx.stroke()
+   }
+   ctx.strokeStyle=paper;ctx.lineWidth=2.5;
+   ctx.beginPath();ctx.arc(8,-range+84,99,-.36-uClip*2.35,-.36-uClip*2.35+.95);ctx.stroke();
+   const starAng=-.25-uClip*2.1;
+   drawMiniStar(8+Math.cos(starAng)*102,-range+84+Math.sin(starAng)*102,8+q*4,'#00e054',t*14);
+   drawMiniStar(8+Math.cos(starAng+.35)*88,-range+84+Math.sin(starAng+.35)*88,5.5+q*2,paper,-t*10);
+  }else if(hk===2){
+   // Corte Bajo: low cinema film-slice wave + Letterboxd sparks along the floor!
+   ctx.globalAlpha=.82*fade;
+   for(let j=0;j<3;j++){
+    const yy=-14-j*7;
+    line(ctx,22+uClip*18,yy,range+12-j*8,yy-3,lbCols[j],4-j*.6)
+   }
+   line(ctx,34+uClip*14,-20,range+16,-22,paper,2);
+   drawMiniStar(range+4,-20,7+q*3.5,'#00e054',t*16);
+   drawMiniStar(range-22,-11,5,'#ff8000',-t*12);
+  }else{
+   // Reseña 5★: explosive cinema widescreen bars + 3-color Letterboxd crescent + shooting stars!
+   ctx.globalAlpha=.78*fade;
+   for(let j=0;j<3;j++){
+    ctx.strokeStyle=lbCols[j];ctx.lineWidth=5-j*.8;
+    ctx.beginPath();ctx.arc(22+uClip*14,-82,52+j*11,-1.08,1.08);ctx.stroke()
+   }
+   for(const j of [-1,1]){
+    line(ctx,range*.52+uClip*16,-82+j*22,range+14,-82+j*17,lbCols[j>0?2:0],3.5);
+    line(ctx,range*.58+uClip*12,-82+j*14,range+10,-82+j*11,paper,1.8)
+   }
+   const starCount=3+Math.round(q*2);
+   for(let s=0;s<starCount;s++){
+    const sp=(s-(starCount-1)/2);
+    drawMiniStar(range*.76+uClip*28+Math.abs(sp)*-8,-82+sp*16,6.5+q*3,s%2?paper:'#00e054',t*14+s)
+   }
   }
   ctx.restore()
  }else if(pose==='filmWhip'&&a>.10&&a<.84){
@@ -235,8 +424,6 @@ function belenSprite(x,y,scale,dir,pose,a,t,flash,f){
   ctx.restore()
  }
 
- ctx.translate(dx,dy);ctx.rotate(tilt);
- drawWithFlash(flash,()=>ctx.drawImage(img,sx*sRatio,sy*sRatio,w*sRatio,ch*sRatio,(sx-piv)*k,-ch*k,w*k,ch*k));
  ctx.restore()
 }
 
