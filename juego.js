@@ -43,7 +43,8 @@ function list(){
  case 'home':return main;
  case 'pause':return mode==='training'?labList():online()?['Continuar','Cambiar luchador','Controles','Salir de la sala']:['Continuar','Reiniciar','Controles','Menú principal'];
  case 'ko':return ['Revancha',party()?'Cambiar combate':'Cambiar luchador','Menú principal'];
- case 'settings':return ['Sonido '+(enabled?'ON':'OFF'),'Vibración '+(vibeOn?'ON':'OFF'),'Controles','Pantalla completa','Música '+musicLevel*25+'%','Volver'];
+ case 'settings':return ['Sonido '+(enabled?'ON':'OFF'),'Vibración '+(vibeOn?'ON':'OFF'),'Controles','Configurar mando','Pantalla completa','Música '+musicLevel*25+'%','Volver'];
+ case 'padconfig':return typeof padConfigRows==='function'?padConfigRows():[];
  case 'stage':return stageNames;
  case 'select':return [...roster.map(p=>p.name),'?'];
  case 'gallery':return roster.map(p=>p.name);
@@ -65,6 +66,7 @@ function navigate(d){
 }
 let prev='settings';
 function accept(n=cursor){
+ if(page==='padconfig')return padConfigAccept(n);
  if(page==='pause'&&mode==='training'&&n===9)return labChange(n);
  if(page==='room')return roomAction(n);
  if(online()){sound('ok');return onlineAction(n)}
@@ -78,8 +80,10 @@ function accept(n=cursor){
  if(!n){enabled=!enabled;try{localStorage.fcSound=enabled?'on':'off'}catch{}if(enabled)sound('ok')}
  if(n===1){vibeOn=!vibeOn;try{localStorage.fcVibe=vibeOn?'on':'off'}catch{}if(vibeOn)haptic(18)}
  if(n===2){prev=page;change('controls')}
- if(n===3){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>{})}
- if(n===4)musicVolume();if(n===5)change('home',3);break;
+ if(n===3){openPadConfig()}
+ if(n===4){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>{})}
+ if(n===5)musicVolume();if(n===6)change('home',3);break;
+ case 'padconfig':padConfigAccept(n);break;
  case 'exit':change('home');break;
  case 'gallery':cursor=n;break;
  case 'select':pickLocal(n);break;
@@ -94,6 +98,7 @@ function accept(n=cursor){
  }
 }
 function back(){
+ if(page==='padconfig'){if(padListen){padListen=false;sound('back')}else closePadConfig();return}
  if(online())return backOnline();
  sound('back');
  if(page==='fight')change('pause');
@@ -118,7 +123,16 @@ window.addEventListener('keydown',e=>{
  if(mode==='training'&&page==='pause'&&cursor>=2&&cursor<=6&&['ArrowLeft','ArrowRight'].includes(k)){labChange(cursor,k==='ArrowLeft'?-1:1);sound('nav');return}
  if(page==='fight'){if(!watching()){keys.add(k);input(k)}return}
  if(selectorKey(k)){e.preventDefault();return}
- if(page==='settings'&&cursor===4&&['ArrowLeft','ArrowRight'].includes(k)){musicVolume(k==='ArrowLeft'?-1:1);return}
+ if(page==='padconfig'){
+  if(k==='KeyC'){padConfigToggleListen();return}
+  if(['KeyA','ArrowLeft'].includes(k)){padConfigStep(-1);return}
+  if(['KeyD','ArrowRight'].includes(k)){padConfigStep(1);return}
+  if(['KeyW','ArrowUp'].includes(k)){navigate(-1);return}
+  if(['KeyS','ArrowDown'].includes(k)){navigate(1);return}
+  if(['Space','Enter','NumpadEnter','KeyF'].includes(k)){padConfigAccept();return}
+  return
+ }
+ if(page==='settings'&&cursor===5&&['ArrowLeft','ArrowRight'].includes(k)){musicVolume(k==='ArrowLeft'?-1:1);return}
  if((page==='select'||page==='gallery')&&cursor<roster.length&&['KeyQ','KeyE','KeyZ','KeyC'].includes(k)){
   stepPreviewSkin(cursor,k==='KeyQ'||k==='KeyZ'?-1:1);return
  }
@@ -288,6 +302,11 @@ function versus(t){
 function help(){
  if(tactile)return touchHelp();
  backdrop(0);sheet(48,11,544,311);banner('CONTROLES',19);
+ if(typeof openPadConfig==='function'){
+  rect(ctx,454,19,126,24,ink);rect(ctx,456,21,122,20,gold);
+  label('CONFIGURAR MANDO',517,28,1,ink,'center',1);
+  menuAction(454,19,126,24,openPadConfig)
+ }
  const rows=[
  ['A / D   y   S','Mantén para correr / bajar de plataforma o caer rápido'],
  ['Espacio','Salto y segundo salto en el aire'],
@@ -321,6 +340,7 @@ function render(t){
  case 'stage':stagePicker(t);break;
  case 'vs':versus(t);break;
  case 'controls':help();break;
+ case 'padconfig':drawPadConfig(t);break;
  case 'fight':arena(elapsed);break;
  case 'ko':case 'pause':
  if(page==='ko'&&party())return partyResult(t);

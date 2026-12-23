@@ -212,6 +212,11 @@ function roomAction(n){
 }
 function roomScreen(t){
  showcase(t);rect(ctx,0,0,640,336,'#10102a77');banner('DUELO ONLINE',26);
+ if(typeof openPadConfig==='function'){
+  rect(ctx,506,26,118,24,ink);rect(ctx,508,28,114,20,gold);
+  label('CONFIG. MANDO',565,35,1,ink,'center',1);
+  menuAction(506,26,118,24,openPadConfig)
+ }
  sheet(124,72,392,246);
  label(online()?net.status:hasRoomUrl()?'SALA LISTA PARA RECONECTAR':'PARTIDA PRIVADA 1 VS 1',320,88,2,gold);
  if(online()&&net.code&&!net.paired){
@@ -246,7 +251,8 @@ function vote(i,v){
  else if(net.votes.every(Boolean))netRound()
 }
 function pauseOnline(on){
- if(page!==(on?'fight':'pause'))return;
+ if(on&&page!=='fight')return;
+ if(!on&&!['pause','controls','padconfig'].includes(page))return;
  net.remote=emptyRemote(net.remote.seq||0);change(on?'pause':'fight')
 }
 function onlineAction(n){
@@ -267,6 +273,8 @@ function onlineAction(n){
   netSend({k:'pause',on});pauseOnline(on)
  }else if(page==='controls'){
   change(prev,2)
+ }else if(page==='padconfig'){
+  padConfigAccept(n)
  }else if(page==='waiting'){
   backOnline()
  }
@@ -297,11 +305,11 @@ function backOnline(){
 function sendControls(action){
  if(!online()||!net.side||page!=='fight')return;
  const f=players[1];if(!f)return;
- const a=aim(f),gp=typeof padInput==='function'?padInput(mine()):null;
- netSend({k:'input',round:net.round,seq:++net.seq,axis:gp?.active?gp.axis:a.axis,down:gp?.active?gp.down:keys.has('KeyS'),
-  guard:gp?.active?gp.guard:keys.has('KeyR'),jumpHeld:gp?.active?gp.jumpHeld:keys.has('Space'),
-  spring:springHeld(),bite:biteHeld(),lift:flightHeld(),glide:glideHeld(),charging:chargeLevel(),
-  dir:gp?.active?gp.dir:a.dir,zone:gp?.active?gp.zone:a.zone,action},true)
+ const a=aim(f),gp=typeof padInput==='function'?padInput(mine()):null,useGp=!!(gp&&gp.active);
+ netSend({k:'input',round:net.round,seq:++net.seq,axis:useGp?gp.axis:a.axis,down:useGp?gp.down:keys.has('KeyS'),
+  guard:useGp?gp.guard:keys.has('KeyR'),jumpHeld:useGp?gp.jumpHeld:keys.has('Space'),
+  spring:useGp?gp.spring:springHeld(),bite:useGp?gp.bite:biteHeld(),lift:useGp?gp.lift:flightHeld(),glide:useGp?gp.glide:glideHeld(),charging:useGp?gp.charging:chargeLevel(),
+  dir:action?.dir||(useGp?gp.dir:a.dir),zone:action?.zone||(useGp?gp.zone:a.zone),action},true)
 }
 const unit=x=>x===1||x===-1?x:0;
 function readControls(m){
@@ -315,7 +323,8 @@ function readControls(m){
  }
  if(![2,4,5,7,8,9,10,11,12,13,14,15,16,17,18,19].includes(q.n)||f.queue.length>=3)return;
  if(f.ground&&(q.n===16||q.n===17))return;
- f.queue.push({n:q.n,a,charge:q.n===5&&Number.isFinite(q.charge)?Math.max(0,Math.min(1,q.charge)):0,until:elapsed+.11})
+ const qa={dir:unit(q.dir)||a.dir,axis:a.axis,zone:['up','side','near','down'].includes(q.zone)?q.zone:a.zone};
+ f.queue.push({n:q.n,a:qa,charge:q.n===5&&Number.isFinite(q.charge)?Math.max(0,Math.min(1,q.charge)):0,until:elapsed+.11})
 }
 function snapshot(){
  const fighters=players.map(({p,queue,ground,_netX,_netY,recentMoves,...f})=>({...f,id:p.id,gIdx:ground?decks.indexOf(ground):-1}));

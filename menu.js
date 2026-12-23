@@ -251,12 +251,12 @@ function optionsMenu(t){
  fighter(roster[0],92,322,211,1,'idle',0,t);
  menuText('Ajustes',407,39,32,paper,'center');
  list().forEach((item,i)=>{
-  const y=72+41*i,x=266-i*7,sel=cursor===i,c=sel?ink:paper;
-  menuShape(sel?menuGold:'#33446b',x,y,x+317,y,x+308,y+35,x-9,y+35);
-  menuText(item,x+12,y+17,16,c);
-  if(i===4)for(let j=0;j<4;j++)rect(ctx,x+214+j*20,y+10,16,15,j<musicLevel?c:'#77839f');
-  else menuText('›',x+287,y+16,23,c);
-  targets.push({x:x-6,y,w:318,h:39,n:i})
+  const y=66+37*i,x=266-i*6,sel=cursor===i,c=sel?ink:paper;
+  menuShape(sel?menuGold:'#33446b',x,y,x+317,y,x+308,y+31,x-9,y+31);
+  menuText(item,x+12,y+15,15,c);
+  if(i===5)for(let j=0;j<4;j++)rect(ctx,x+214+j*20,y+8,16,15,j<musicLevel?c:'#77839f');
+  else menuText('›',x+287,y+14,22,c);
+  targets.push({x:x-6,y,w:318,h:35,n:i})
  });
  footer('↑ ↓  ELEGIR      ENTER  CAMBIAR      ESC  VOLVER')
 }
