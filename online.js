@@ -177,7 +177,14 @@ function broadcastLobby(extra={}){
 }
 
 function onHostPeerOpen(slot,dc,token){
- if(net.peers[slot]?.dc!==dc)return;
+ if(!dc||net.peers[slot]?.dc!==dc)return;
+ if(net.peers[slot].opened){
+  // Re-sync lobby if guest asks again via hello_guest
+  netSend({k:'welcome',slot},false,slot);
+  broadcastLobby();
+  return
+ }
+ net.peers[slot].opened=true;
  net.humans[slot]=true;
  net.remotes[slot]=emptyRemote(slot);
  refreshOnlinePaired();
@@ -249,7 +256,9 @@ async function acceptGuestOffer(slot,entry){
    dc.onopen=()=>onHostPeerOpen(slot,dc,entry.token);
    dc.onmessage=ev=>receive(ev.data,false,slot);
    dc.onclose=()=>onHostPeerClose(slot,dc,entry.token);
-   dc.onerror=()=>{try{dc.close()}catch{}}
+   dc.onerror=()=>{try{dc.close()}catch{}};
+   // In Chromium/Firefox, ondatachannel often delivers a channel ALREADY in 'open' state!
+   if(dc.readyState==='open')onHostPeerOpen(slot,dc,entry.token)
   };
   pc.onconnectionstatechange=()=>{
    if(net.peers[slot]===peer&&['failed','closed'].includes(pc.connectionState)){
@@ -321,11 +330,15 @@ async function joinWebRoom(rawCode){
  try{
   const pc=net.pc=new RTCPeerConnection(iceConfig);
   const dc=net.dc=pc.createDataChannel('duelo');
-  dc.onopen=()=>{
+  const onGuestOpen=()=>{
    if(net.dc!==dc)return;
    if(net.poll){clearInterval(net.poll);net.poll=0}
-   net.paired=true;net.ping=0;net.status='CONECTADO (J'+(net.side+1)+') - ESPERANDO SALA'
+   net.paired=true;net.ping=0;
+   net.humans[0]=true;net.humans[net.side]=true;
+   net.status='CONECTADO (J'+(net.side+1)+') - ESPERANDO SALA';
+   netSend({k:'hello_guest',slot:net.side})
   };
+  dc.onopen=onGuestOpen;
   dc.onmessage=e=>receive(e.data,false,0);
   dc.onclose=()=>{
    if(net.dc!==dc)return;
@@ -349,21 +362,24 @@ async function joinWebRoom(rawCode){
   net.status='CONECTANDO COMO J'+(net.side+1)+'...';
 
   // Poll for Host's SDP answer for our assigned slot!
+  let miss404=0;
   net.poll=setInterval(async()=>{
    if(net.pc!==pc||net.paired){clearInterval(net.poll);net.poll=0;return}
    try{
     const pr=await fetch('/api/sala?code='+encodeURIComponent(code)+'&slot='+d.slot+'&token='+encodeURIComponent(d.token||''));
     if(!pr.ok){
-     if(pr.status===404){clearInterval(net.poll);net.poll=0;stopDirect();net.status='SALA CERRADA O EXPIRADA'}
+     if(pr.status===404&&++miss404>=4){clearInterval(net.poll);net.poll=0;stopDirect();net.status='SALA CERRADA O EXPIRADA'}
      return
     }
+    miss404=0;
     const pd=await pr.json();
     if(pd.answer&&!pc.currentRemoteDescription){
      clearInterval(net.poll);net.poll=0;
-     await pc.setRemoteDescription(pd.answer)
+     await pc.setRemoteDescription(pd.answer);
+     if(dc.readyState==='open')onGuestOpen()
     }
    }catch{}
-  },900)
+  },850)
  }catch(e){
   stopDirect();net.status=(e.message||'SALA NO DISPONIBLE').toUpperCase().slice(0,32)
  }
@@ -496,11 +512,17 @@ function roomScreen(t){
   if(!activeSlot){
    label('INACTIVA',x+cardW/2,y+30,1,'#67708f');
    label('CAMBIA MODO',x+cardW/2,y+46,1,'#555d78')
-  }else if(isHuman){
+  }else if(isHuman||(isMe&&net.paired)){
    oval(ctx,x+18,y+32,4,4,'#5ef278');
    label(isMe?'LISTO (TÚ)':'CONECTADO',x+cardW/2+6,y+29,1,'#9effac');
    const pPing=i===0?0:(!net.side?net.peers[i]?.ping||0:i===mine()?net.ping:0);
    label(teams()?'EQUIPO '+teamName(i):(pPing?pPing+' MS':'HUMANO'),x+cardW/2,y+46,1,c)
+  }else if(isMe&&!net.paired){
+   label('CONECTANDO...',x+cardW/2,y+29,1,gold);
+   label('SALA '+net.code,x+cardW/2,y+46,1,'#a7b4d4')
+  }else if(!net.paired&&i===1){
+   label('ESPERANDO...',x+cardW/2,y+29,1,'#a7b4d4');
+   label('PASA EL ENLACE',x+cardW/2,y+46,1,'#7d8bb0')
   }else{
    label('CPU ('+cpuLevelNames[rules.cpuLevel]+')',x+cardW/2,y+29,1,gold);
    label(teams()?'EQUIPO '+teamName(i):'RELLENO AUTO',x+cardW/2,y+46,1,'#a7b4d4')
@@ -808,9 +830,14 @@ function receive(data,server,fromSlot=1){
  if(server&&m.k==='paired'){
   net.paired=true;net.humans=[true,true,false,false];net.ping=0;netChoose();if(!net.side)signal();return
  }
+ if(m.k==='hello_guest'&&!net.side){
+  const peer=net.peers[fromSlot];
+  if(peer?.dc)onHostPeerOpen(fromSlot,peer.dc,peer.token);
+  return
+ }
  if(m.k==='welcome'&&net.side){
   if([1,2,3].includes(m.slot))net.side=m.slot;
-  net.paired=true;return
+  net.paired=true;net.humans[0]=true;net.humans[net.side]=true;return
  }
  if(!net.paired&&!net.side&&!net.peers[fromSlot])return;
  if(server&&['sdp','ice'].includes(m.k)){signal(m);return}
