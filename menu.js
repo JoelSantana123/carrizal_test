@@ -1,0 +1,237 @@
+'use strict';
+const menuRed='#ff4b3e',menuGold='#ffd338',menuBlue='#4edbfb';
+const menuColors=['#ed5343','#6c59cb','#118876','#c35685','#427ad4','#dd661a','#9d51b8','#24817c','#ca3954','#398ad9','#614bb9','#167d99','#2b6e8c'];
+function menuShape(color,...points){
+ ctx.beginPath();
+ for(let i=0;i<points.length;i+=2)ctx.lineTo(points[i],points[i+1]);
+ ctx.closePath();ctx.fillStyle=color;ctx.fill()
+}
+function menuText(str,x,y,size,color=paper,align='left',max=620){
+ ctx.save();ctx.translate(x,y);ctx.transform(1,0,-.12,1,0,0);
+ ctx.font='900 '+size+'px "Arial Black", Arial, sans-serif';ctx.textAlign=align;ctx.textBaseline='middle';
+ ctx.fillStyle=color;ctx.fillText(String(str).toUpperCase(),0,1,max);ctx.restore()
+}
+function menuPanel(x,y,w,h,top,bottom){
+ const g=ctx.createLinearGradient(x,y,x+w*.35,y+h);
+ g.addColorStop(0,top);g.addColorStop(1,bottom);ctx.fillStyle=g;ctx.fillRect(x,y,w,h)
+}
+function menuClip(x,y,w,h){
+ ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip()
+}
+function menuAction(x,y,w,h,action){targets.push({x,y,w,h,n:-2,action})}
+function menuSound(x,y){
+ const on=enabled&&musicLevel;
+ rect(ctx,x,y,85,20,'#090f27ec');
+ for(let i=0;i<4;i++)rect(ctx,x+6+i*4,y+14-i*2,3,i*2+2,on&&i<musicLevel?menuGold:'#68718b');
+ label(enabled?'MÚSICA '+(musicLevel?musicLevel*25+'%':'OFF'):'SIN AUDIO',x+53,y+7,1,paper);
+ menuAction(x,y,85,20,()=>{if(!enabled){enabled=true;try{localStorage.fcSound='on'}catch{}unlockMenuAudio()}else musicVolume()})
+}
+function titleMenu(t){
+ menuPanel(0,0,640,360,'#213365','#090e27');
+ const cycle=Math.floor(age/8)%5;
+ const trio=[[0,10,9],[7,2,8],[1,11,4],[5,3,6],[12,0,1]][cycle];
+ for(let i=0;i<3;i++){
+  const id=trio[i],x=311+i*112;
+  ctx.save();
+  menuShape(ink,x+39,0,x+148,0,x+73,340,x-36,340);ctx.clip();
+  menuPanel(x-40,0,206,340,[menuRed,menuGold,menuBlue][i],['#871334','#df5515','#33328c'][i]);
+  for(let j=0;j<20;j++){
+   const y=((j*29+t*16)%450)-60;
+   menuShape('#ffffff26',x-60,y+72,x+180,y-46,x+180,y-41,x-60,y+73)
+  }
+  const [cx,cy,height]=[
+   [423,425,373],[407,425,373],[386,323,295],[485,425,373],
+   [628,409,341],[405,425,373],[633,413,346],[394,425,373],
+   [590,423,330],[614,365,293],[480,393,378],[462,295,352],[408,425,368]
+  ][id];
+  fighter(roster[id],cx,cy,height,i===1?1:-1,'idle',0,t+i);
+  menuPanel(x-40,212,210,129,'#0c112500','#090e27');
+  ctx.restore()
+ }
+ menuShape(ink,0,0,349,0,272,360,0,360);
+ menuShape('#1b2952',0,0,339,0,265,336,0,336);
+ menuShape('#131d3e',0,0,280,0,0,320);
+ menuShape(menuGold,343,0,348,0,273,336,268,336);
+ ctx.drawImage(logo,-1,2,335,117);
+ const items=['Combate','Entrenamiento','Galería','Ajustes','Online 1 vs 1','Salir'];
+ items.forEach((v,i)=>{
+  const y=125+i*34,sel=cursor===i,x=39-i*4,w=sel?263:236;
+  menuShape(sel?menuGold:'#2a3861',x,y,x+w,y,x+w-8,y+30,x-8,y+30);
+  if(sel)menuShape(menuRed,x-10,y,x-5,y,x-13,y+30,x-18,y+30);
+  menuText(v,x+10,y+15,sel?21:16,sel?ink:paper);
+  if(sel)menuText('›',x+w-24+Math.sin(t*5)*2,y+13,26,ink);
+  targets.push({x:x-9,y,w:w+9,h:33,n:i})
+ });
+ menuText(['¡A luchar!','Practica','El elenco','Opciones','En línea','Hasta pronto'][cursor],462,282,38,paper,'center',300);
+ label(['DUELOS / EQUIPOS / TODOS CONTRA TODOS','PRUEBA TUS COMBOS','CONOCE A LOS LUCHADORES','AUDIO Y CONTROLES','CREA O ÚNETE A UNA SALA','CERRAR EL JUEGO'][cursor],462,310,1,menuGold);
+ rect(ctx,0,336,640,24,'#080d21');label(tactile?'TOCA UNA OPCIÓN':'↑ ↓  ELEGIR     ENTER  ACEPTAR',15,345,1,paper,'left');
+ label('GRAN CANARIA',623,345,1,menuBlue,'right');menuSound(544,9)
+}
+const formatNames=['Duelo','Libre x3','Libre x4','2 vs 2','1 vs 2','1 vs 3'];
+let locked=[];
+function openMatch(keep=false){
+ mode='party';picking=0;
+ choices=groups().map((_,i)=>keep?choices[i]??i:i);
+ choiceSkins=choices.map((_,i)=>keep?choiceSkins[i]||0:0);
+ locked=choices.map(()=>keep);change('select',choices[0])
+}
+function matchRule(i,step=1){
+ if(i===3)stage=(stage+step+stageNames.length)%stageNames.length;
+ else if(party()){
+  if(i===0){
+   rules.format=(rules.format+step+formats.length)%formats.length;
+   choices=groups().map((_,j)=>choices[j]??j);
+   choiceSkins=choices.map((_,j)=>choiceSkins[j]||0);
+   locked=choices.map((_,j)=>!!locked[j]);picking=Math.min(picking,choices.length-1)
+  }
+  if(i===1)rules.watch=!rules.watch;
+  if(i===2)rules.lives=(rules.lives-1+step+5)%5+1
+ }
+ sound('nav');syncPad()
+}
+function editSlot(i){
+ picking=i;locked[i]=false;cursor=choices[i];previewSkins[cursor]=choiceSkins[i];syncPad();sound('nav')
+}
+function pickLocal(n){
+ if(locked.every(Boolean))locked[picking]=false;
+ const random=n===roster.length;
+ const pool=roster.filter(p=>!choices.some((id,i)=>locked[i]&&id===p.id));
+ const id=random?pool[Math.floor(Math.random()*pool.length)].id:n;
+ choices[picking]=id;
+ choiceSkins[picking]=random?autoDistinctSkin(id,Math.floor(Math.random()*skinCount(id)),picking):clampSkin(id,previewSkins[id]);
+ locked[picking]=true;
+ const next=locked.indexOf(false);
+ if(next!==-1){picking=next;cursor=choices[next]}
+ else cursor=id;
+ syncPad()
+}
+function quickFight(){
+ if(!locked.some(Boolean)&&!(party()&&rules.watch))pickLocal(cursor);
+ while(!locked.every(Boolean))pickLocal(roster.length);
+ sound('ok');startFight()
+}
+function localSelect(){return page==='select'&&!online()}
+function selectorKey(k){
+ if(!localSelect())return false;
+ const idx=['KeyM','KeyP','KeyV','KeyB'].indexOf(k);
+ if(idx>=0)matchRule(idx);
+ else if(k==='KeyR'){sound('ok');pickLocal(roster.length)}
+ else if(k==='Space'||locked.every(Boolean)&&['Enter','NumpadEnter','KeyF'].includes(k))quickFight();
+ else if(k==='Tab')editSlot((picking+1)%choices.length);
+ else return false;
+ return true
+}
+
+const mapThumbs=[];
+function menuMap(t){
+ if(!mapThumbs[stage]){
+  ctx.save();ctx.setTransform(2,0,0,2,0,0);
+  if(stage===2)vargasView(t);else if(stage===1)streetView(t);else pier(t);
+  const c=layer(106,58);c.drawImage(screenGame,0,0,106,58);mapThumbs[stage]=c.canvas;
+  ctx.restore()
+ }
+}
+function battleSelect(t){
+ if(!online())menuMap(t);
+ const netPlay=online(),active=netPlay?mine():picking,ready=!netPlay&&locked.every(Boolean);
+ const colors=[menuGold,menuBlue,'#ff8ed4','#9aff94'];
+ const color=i=>party()?tint(i):colors[i];
+ const who=cursor<roster.length?roster[cursor]:null;
+ const count=choices.length;
+ menuPanel(0,0,640,360,'#213367','#090e23');
+ menuShape('#101833',0,0,640,0,640,44,0,44);
+ menuText(netPlay?'En línea':party()?'Combate':'Práctica',13,21,21,paper,'left',112);
+ const rule=(x,w,key,value,id)=>{
+  rect(ctx,x,6,w,31,'#33446b');label(key,x+7,10,1,menuBlue,'left');
+  menuText(value,x+7,28,12,paper,'left',id===3?118:w-19);label('>',x+w-9,19,1,menuGold);
+  menuAction(x,5,w,33,()=>matchRule(id))
+ };
+ if(party()){
+  rule(132,103,'M / FORMATO',formatNames[rules.format],0);
+  rule(238,100,'P / CONTROL',rules.watch?'Solo CPU':'Jugar',1);
+  rule(341,83,'V / VIDAS',rules.lives,2)
+ }
+ if(!netPlay){
+  rule(427,201,'B / ESCENARIO',stageNames[stage],3);
+  ctx.drawImage(mapThumbs[stage],558,7,53,29)
+ }
+ else label('ELIGE TU LUCHADOR',620,18,1,menuGold,'right');
+ const cols=Math.ceil(roster.length/2),cw=564/cols;
+ const card=i=>{
+  const selected=cursor===i,c=color(active),az=i===roster.length;
+  const x=12+(az?564:i%cols*cw),y=51+(az?0:Math.floor(i/cols)*73),w=az?52:cw-3,h=az?143:70;
+  const border=selected?c:ink;
+  rect(ctx,x-2,y-2,w+4,h+4,border);
+  menuClip(x,y,w,h);
+  menuPanel(x,y,w,h,az?'#505b92':menuColors[i%menuColors.length],'#141931');
+  menuShape('#ffffff21',x,y,x+w*.7,y,x+w*.22,y+h,x,y+h);
+  if(az)menuText('?',x+w/2,y+61,48,paper,'center');
+  else{
+   const size=selected?70+Math.sin(t*4):64;
+   ctx.imageSmoothingEnabled=true;
+   portrait(roster[i],x+w/2-size*.55,y+1,size*1.1,size,previewSkins[i]);
+   label(String(i+1).padStart(2,'0'),x+5,y+5,1,paper,'left',1);
+   if(!netPlay)choices.forEach((v,j)=>{
+    if(v!==i||!locked[j])return;
+    rect(ctx,x+w-17,y+2+j*13,15,12,color(j));label(j+1,x+w-10,y+5+j*13,1,ink)
+   })
+  }
+  rect(ctx,x,y+h-15,w,15,selected?c:'#0b102ae8');
+  menuText(az?'Azar':roster[i].short||roster[i].name,x+w/2,y+h-7,12,selected?ink:paper,'center',w-6);
+  ctx.restore();targets.push({x,y,w,h,n:i})
+ };
+ for(let i=0;i<=roster.length;i++)if(i!==cursor)card(i);
+ card(cursor);
+ const panelW=620/count;
+ for(let i=0;i<count;i++){
+  const x=10+i*panelW,w=panelW-3,c=color(i),focus=i===active&&!ready;
+  const chosen=netPlay?net.picked[i]:locked[i],p=chosen?roster[choices[i]]:focus?who:null;
+  const skin=chosen?choiceSkins[i]:previewSkins[cursor];
+  rect(ctx,x,202,w,99,focus?c:ink);
+  menuClip(x+2,204,w-4,95);
+  menuPanel(x,203,w,98,chosen||focus?c+'77':'#273253','#141933');
+  menuShape(c+'36',x,204,x+w*.48,204,x+w*.3,299,x,299);
+  const title=netPlay?'J'+(i+1):slotName(i)+(teams()?' / '+teamName(i):'');
+  rect(ctx,x+2,204,w-4,15,focus||chosen?c:'#364065');
+  label(title,x+9,208,1,focus||chosen?ink:paper,'left');
+  label(chosen?'OK':focus?'ELIGE':'...',x+w-9,208,1,focus||chosen?ink:paper,'right');
+  if(p){
+   fighter(p,x+w*.26,297,74,i<count/2?1:-1,'idle',0,t+i,false,false,null,skin);
+   menuText(p.short||p.name,x+w*.72,248,count===2?21:15,paper,'center',w*.49);
+   if(count===2)label(p.alias,x+w*.72,266,1,c);
+   if(chosen)label(skinDef(p.id,skin).name,x+w*.72,285,1,paper)
+  }else menuText('?',x+w/2,258,45,'#9babc8','center');
+  ctx.restore();
+  if(!netPlay)menuAction(x,202,w,99,()=>editSlot(i))
+ }
+ if(who&&!ready)drawSkinBar(who,82,308,color(active));
+ else if(!ready)menuText('Sorpresa',82,319,14,menuGold,'center');
+ if(netPlay){label('CONFIRMA PARA ESPERAR AL RIVAL',407,315,1,paper)}
+ else{
+  const x=ready?11:160;
+  rect(ctx,x,306,628-x,25,ready?menuGold:'#344371');
+  const randomAll=party()&&rules.watch&&!locked.some(Boolean);
+  menuText(ready?'¡A luchar!':(tactile?'':'Espacio   /   ')+(randomAll?'Todos al azar':'Luchar con el resto al azar'),(628+x)/2,318,ready?19:13,ready?ink:paper,'center');
+  menuAction(x,305,628-x,28,quickFight)
+ }
+ if(netPlay)return footer('ENTER  ELEGIR    Q E  ASPECTO');
+ footer(ready?'ENTER  LUCHAR     /     CLIC EN JUGADOR PARA CAMBIAR':'ENTER  ELEGIR    Q E  ASPECTO    TAB  JUGADOR    R  AZAR')
+}
+
+function optionsMenu(t){
+ menuPanel(0,0,640,360,'#213365','#090e27');
+ menuShape('#314580',0,0,230,0,145,336,0,336);
+ menuShape(menuGold,230,0,236,0,151,336,145,336);
+ ctx.drawImage(logo,0,18,207,73);
+ fighter(roster[0],92,322,211,1,'idle',0,t);
+ menuText('Ajustes',407,39,32,paper,'center');
+ list().forEach((item,i)=>{
+  const y=72+41*i,x=266-i*7,sel=cursor===i,c=sel?ink:paper;
+  menuShape(sel?menuGold:'#33446b',x,y,x+317,y,x+308,y+35,x-9,y+35);
+  menuText(item,x+12,y+17,16,c);
+  if(i===4)for(let j=0;j<4;j++)rect(ctx,x+214+j*20,y+10,16,15,j<musicLevel?c:'#77839f');
+  else menuText('›',x+287,y+16,23,c);
+  targets.push({x:x-6,y,w:318,h:39,n:i})
+ });
+ footer('↑ ↓  ELEGIR      ENTER  CAMBIAR      ESC  VOLVER')
+}

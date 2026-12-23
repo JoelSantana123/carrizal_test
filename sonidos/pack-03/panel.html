@@ -1,0 +1,42 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Carrizal · Prueba de sonido 03</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(125deg,#151f3e,#0b1021 66%);min-height:100vh;color:#fbf6e8;font:16px system-ui}main{max-width:980px;margin:auto;padding:36px 22px}header,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}a,b{color:#ffce42}b,small,h2{font:bold 12px monospace;letter-spacing:1.6px}h1{font:italic 1000 clamp(32px,6vw,58px) Arial;margin:12px 0 20px;letter-spacing:-.05em}h2{color:#89cbff;margin:24px 0 10px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:8px}button{background:#263458;color:inherit;border:1px solid #455682;font:bold 15px system-ui;padding:14px;cursor:pointer;text-align:left;border-radius:6px;display:flex;align-items:center;gap:10px}button:hover,button:focus{border-color:#ffcd3c}button.on,#demo{background:#ffcf3b;color:#131931}button span{margin-left:auto;font:12px monospace;opacity:.8}i{font-style:normal;font-size:12px}.line{background:#0b1022;padding:12px;border-radius:8px}.line button{flex:1;min-width:172px}#wave{height:56px;width:100%;margin:16px 0 5px}input{accent-color:#ffce42}label{display:flex;gap:8px;align-items:center;font-size:13px}p{color:#b4c1df;font-size:14px}a{text-decoration:none}a:hover{text-decoration:underline}
+</style>
+<main><header><b>FIGHTING CARRIZAL　 /　 AUDIO 03</b><label>Volumen <input id="vol" type="range" min="0" max="1" value=".75" step=".01"></label></header>
+<h1>GOLPES Y MATERIALES</h1>
+<div class="line" id="mix"></div><canvas width="1600" height="88" id="wave"></canvas>
+<header><small id="status">ELIGE UNA PISTA</small><a id="download" hidden>Descargar WAV ↓</a></header>
+<div id="items"></div><p>Pulsa de nuevo para detener. Espacio repite el último sonido.</p>
+<a href="../../Fighting-Carrizal.html">Jugar con los sonidos →</a>　<a href="../pack-02/Escuchar.html">Pack 02 · Personajes</a></main>
+<script>
+const data=/*AUDIOS*/{};
+const player=new Audio(),c=wave.getContext('2d'),statusText=document.querySelector('#status');
+const buttons={},peaks={};let current='demo';
+function draw(){
+ const a=peaks[current],f=player.currentTime/player.duration||0;
+ c.clearRect(0,0,1600,88);
+ a.forEach((v,i)=>{c.fillStyle=i/400<f?'#ffcd3f':'#748cc7';c.fillRect(4*i,44-v,3,2*v)});
+ if(!player.paused)requestAnimationFrame(draw)
+}
+function end(){for(const b of Object.values(buttons)){b.classList.remove('on');b.firstChild.textContent='▶'}}
+function play(id){
+ const again=current===id&&!player.paused;player.pause();end();
+ if(again){player.currentTime=0;draw();return}
+ current=id;player.src='data:audio/wav;base64,'+data[id];player.volume=+vol.value;
+ download.href=player.src;download.download=id+'.wav';download.hidden=false;
+ const b=buttons[id];statusText.textContent=b.dataset.title.toUpperCase();b.classList.add('on');b.firstChild.textContent='■';
+ player.play().then(draw).catch(end)
+}
+function add(parent,id,title){
+ const b=document.createElement('button');buttons[id]=b;b.id=id;b.dataset.title=title;
+ const a=new Int16Array(Uint8Array.from(atob(data[id]),v=>v.charCodeAt(0)).buffer,44);
+ peaks[id]=Array.from({length:400},(_,i)=>Math.max(1,...a.subarray(i*a.length/400,(i+1)*a.length/400).map(Math.abs))*.00125+1);
+ b.innerHTML='<i>▶</i>'+title+'<span>'+(a.length/44100).toFixed(2)+' s</span>';b.onclick=()=>play(id);parent.append(b)
+}
+for(const [id,title] of Object.entries({demo:'Escuchar la secuencia'}))add(mix,id,title);
+for(const [label,group] of Object.entries({"Alba · Puño, patadas y balón":{"nudillos":"Puño rápido","patada":"Patada","talon":"Patada fuerte","balon":"Balonazo"},"Marucoñeco · Tela y relleno":{"manopla":"Primer puño","felpa":"Segundo puño","relleno":"Aplastamiento","orejas":"Orejas","roce":"Tela en el aire","palmas":"Aplauso","plastico":"Taburete"},"Joel y Roberto · Cuerpo a cuerpo":{"directo":"Directo","gancho":"Gancho","peso":"Impacto pesado"},"Lita, Carmen y Maruca":{"chola":"Cholazo","muleta":"Muletazo","tambor":"Lavadora"},"Nala, Bandada y Estrella":{"mordisco":"Mordisco","pico":"Picotazo","ramas":"Ramas","crujido":"Migas y nachos"},"Defensa y lanzamiento":{"guardia":"Bloqueo","salida":"Salida por el aire"}})){
+ const h=document.createElement('h2'),g=document.createElement('div');h.textContent=label;g.className='grid';items.append(h,g);
+ for(const [id,title] of Object.entries(group))add(g,id,title)
+}
+player.onended=end;vol.oninput=()=>player.volume=+vol.value;window.onkeydown=e=>{if(e.code==='Space'){e.preventDefault();if(!e.repeat)play(current)}};draw()
+</script></html>

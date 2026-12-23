@@ -1,0 +1,30 @@
+# Dependencias y builds generados
+node_modules/
+public/
+.vercel/
+.env
+.env.*
+
+# Binarios locales y empaquetados monoliticos pesados
+cloudflared.exe
+Fighting-Carrizal*.html
+Roberto.html
+
+# Capturas y archivos temporales de depuracion en la raiz
+/*.png
+/*.jpg
+sonidos/pack-*/Combate.html
+sonidos/pack-*/Escuchar.html
+sonidos/pack-*/demo.wav
+sonidos/pack-*/escucha.wav
+
+# Sprites antiguos no referenciados por el juego
+personajes/alba.png
+personajes/albaaire.png
+personajes/estrella.png
+personajes/estrellagolpes.png
+personajes/estrellamagia.png
+personajes/estrellanueva.png
+personajes/jefaazul.png
+personajes/jefacielo.png
+personajes/rival.png
