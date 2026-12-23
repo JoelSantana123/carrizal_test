@@ -120,18 +120,53 @@ function connectRoom(){
 const hasRoomUrl=()=>/^\/duelo\/[a-f0-9]{36}$/.test(location.pathname);
 const isHostOrigin=()=>['127.0.0.1','localhost'].includes(location.hostname)&&hasRoomUrl();
 const isWebHosting=()=>location.protocol.startsWith('http')&&!hasRoomUrl();
-const iceConfig={iceServers:[
+const defaultIceServers=[
  {urls:'stun:stun.l.google.com:19302'},
  {urls:'stun:stun1.l.google.com:19302'},
- {urls:'stun:stun.cloudflare.com:3478'}
-]};
+ {urls:'stun:stun.cloudflare.com:3478'},
+ {urls:'stun:stun.relay.metered.ca:80'},
+ {
+  urls:[
+   'turn:openrelay.metered.ca:80',
+   'turn:openrelay.metered.ca:443',
+   'turn:openrelay.metered.ca:443?transport=tcp'
+  ],
+  username:'openrelayproject',
+  credential:'openrelayproject'
+ }
+];
+const iceConfig={iceServers:defaultIceServers,iceCandidatePoolSize:2};
 
-function gatherIce(pc,timeoutMs=2200){
+async function refreshIceServers(){
+ try{
+  const r=await fetch('/api/sala?ice=1');
+  if(!r.ok)return;
+  const d=await r.json();
+  if(Array.isArray(d.iceServers)&&d.iceServers.length)iceConfig.iceServers=d.iceServers
+ }catch{}
+}
+
+// Smart ICE gathering: finish immediately on 'complete' or once relay arrives;
+// if srflx arrives, give TURN relay up to 1.6s more so symmetric NAT / CGNAT peers always get relay candidates!
+function gatherIce(pc,timeoutMs=4800){
  return new Promise(resolve=>{
   if(pc.iceGatheringState==='complete')return resolve();
-  const done=()=>{pc.removeEventListener('icegatheringstatechange',onState);clearTimeout(t);resolve()};
+  let gotSrflx=false,graceTimer=0,settled=false;
+  const done=()=>{
+   if(settled)return;settled=true;
+   pc.removeEventListener('icegatheringstatechange',onState);
+   pc.removeEventListener('icecandidate',onCand);
+   clearTimeout(t);clearTimeout(graceTimer);resolve()
+  };
   const onState=()=>{if(pc.iceGatheringState==='complete')done()};
+  const onCand=e=>{
+   const c=e.candidate?.candidate||'';
+   if(!c)return;
+   if(c.includes(' typ relay')){clearTimeout(graceTimer);graceTimer=setTimeout(done,250)}
+   else if(c.includes(' typ srflx')&&!gotSrflx){gotSrflx=true;graceTimer=setTimeout(done,1600)}
+  };
   pc.addEventListener('icegatheringstatechange',onState);
+  pc.addEventListener('icecandidate',onCand);
   const t=setTimeout(done,timeoutMs)
  })
 }
@@ -297,6 +332,7 @@ async function createWebRoom(){
   net.code=d.code;
   net.hostToken=d.hostToken||'';
   net.storage=d.storage||'';
+  if(Array.isArray(d.iceServers)&&d.iceServers.length)iceConfig.iceServers=d.iceServers;
   net.invite=location.origin+location.pathname+'?sala='+d.code;
   net.status='SALA '+d.code+' - ESPERANDO JUGADORES';
   // Keep polling for new guests (up to 4 total!) while in room / select
@@ -329,10 +365,13 @@ async function joinWebRoom(rawCode){
  mode='online';net.side=1;net.paired=false;net.code=code;net.invite='';net.guestToken='';
  net.status='UNIENDO A SALA '+code+'...';change('room');
  try{
+  await refreshIceServers();
   const pc=net.pc=new RTCPeerConnection(iceConfig);
   const dc=net.dc=pc.createDataChannel('duelo');
+  let connectTimer=0;
   const onGuestOpen=()=>{
    if(net.dc!==dc)return;
+   clearTimeout(connectTimer);
    if(net.poll){clearInterval(net.poll);net.poll=0}
    net.paired=true;net.ping=0;
    net.humans[0]=true;net.humans[net.side]=true;
@@ -343,10 +382,19 @@ async function joinWebRoom(rawCode){
   dc.onmessage=e=>receive(e.data,false,0);
   dc.onclose=()=>{
    if(net.dc!==dc)return;
+   clearTimeout(connectTimer);
    stopDirect();net.paired=false;net.status='HOST DESCONECTADO';
    if(online())change('room')
   };
   dc.onerror=()=>{try{dc.close()}catch{}};
+  pc.oniceconnectionstatechange=()=>{
+   if(net.pc!==pc||net.paired)return;
+   if(pc.iceConnectionState==='failed'){
+    clearTimeout(connectTimer);
+    stopDirect();net.status='RED BLOQUEADA (NAT/FIREWALL) - REINTENTA';
+    if(online())change('room')
+   }
+  };
 
   await pc.setLocalDescription(await pc.createOffer());
   await gatherIce(pc);
@@ -377,7 +425,13 @@ async function joinWebRoom(rawCode){
     if(pd.answer&&!pc.currentRemoteDescription){
      clearInterval(net.poll);net.poll=0;
      await pc.setRemoteDescription(pd.answer);
-     if(dc.readyState==='open')onGuestOpen()
+     if(dc.readyState==='open')onGuestOpen();
+     else connectTimer=setTimeout(()=>{
+      if(net.pc===pc&&!net.paired){
+       stopDirect();net.status='SIN CONEXION P2P (NAT/RED) - REINTENTA';
+       if(online())change('room')
+      }
+     },12000)
     }
    }catch{}
   },850)

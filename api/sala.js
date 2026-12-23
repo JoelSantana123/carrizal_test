@@ -1,10 +1,10 @@
 'use strict';
 const { randomBytes } = require('node:crypto');
 
-// Warm in-memory fallback (works on local dev and single-instance Fluid Compute).
-// For multi-region / cold-start persistence on Vercel, connect free Upstash Redis
-// (UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN).
-const memRooms = new Map();
+// Multi-slot WebRTC signaling with per-slot atomic keys (zero lost-update races when 2-3 guests join at once!).
+// Uses Upstash Redis REST when configured (UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN),
+// with warm in-memory fallback for local development.
+const memKV = new Map();
 const TTL_SEC = 1800;
 const STALE_PENDING_MS = 90000;
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -31,30 +31,86 @@ async function redisCmd(cmd) {
   return data.result;
 }
 
-function purgeExpired() {
+function purgeMem() {
   const now = Date.now();
-  for (const [k, v] of memRooms) {
-    if (now - (v.updatedAt || v.createdAt) > TTL_SEC * 1000) memRooms.delete(k);
+  for (const [k, v] of memKV) {
+    if (v.exp <= now) memKV.delete(k);
   }
 }
 
-async function getRoom(code) {
+async function kvGet(key) {
   if (redisConfig()) {
-    const raw = await redisCmd(['GET', `fc:room:${code}`]);
+    const raw = await redisCmd(['GET', key]);
     return raw ? JSON.parse(raw) : null;
   }
-  purgeExpired();
-  return memRooms.get(code) || null;
+  purgeMem();
+  const hit = memKV.get(key);
+  return hit ? JSON.parse(hit.val) : null;
 }
 
-async function setRoom(code, room) {
-  room.updatedAt = Date.now();
+async function kvSet(key, obj, ttl = TTL_SEC) {
+  const val = JSON.stringify(obj);
   if (redisConfig()) {
-    await redisCmd(['SET', `fc:room:${code}`, JSON.stringify(room), 'EX', String(TTL_SEC)]);
+    await redisCmd(['SET', key, val, 'EX', String(ttl)]);
+    return true;
+  }
+  purgeMem();
+  memKV.set(key, { val, exp: Date.now() + ttl * 1000 });
+  return true;
+}
+
+async function kvSetNX(key, obj, ttl = TTL_SEC) {
+  const val = JSON.stringify(obj);
+  if (redisConfig()) {
+    const res = await redisCmd(['SET', key, val, 'EX', String(ttl), 'NX']);
+    return res === 'OK';
+  }
+  purgeMem();
+  if (memKV.has(key)) return false;
+  memKV.set(key, { val, exp: Date.now() + ttl * 1000 });
+  return true;
+}
+
+async function kvDel(key) {
+  if (redisConfig()) {
+    await redisCmd(['DEL', key]);
     return;
   }
-  purgeExpired();
-  memRooms.set(code, room);
+  memKV.delete(key);
+}
+
+function metaKey(code) { return `fc:room:${code}:meta`; }
+function slotKey(code, s) { return `fc:room:${code}:slot:${s}`; }
+
+function buildIceServers() {
+  const servers = [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun.cloudflare.com:3478' },
+    { urls: 'stun:stun.relay.metered.ca:80' },
+  ];
+  // Optional custom TURN credentials from Vercel env vars (e.g. Metered / Cloudflare TURN)
+  if (process.env.TURN_URL && process.env.TURN_USERNAME && process.env.TURN_CREDENTIAL) {
+    servers.push({
+      urls: process.env.TURN_URL.split(',').map(s => s.trim()).filter(Boolean),
+      username: process.env.TURN_USERNAME,
+      credential: process.env.TURN_CREDENTIAL,
+    });
+  } else {
+    // Public OpenRelay TURN fallback for symmetric NAT / CGNAT / mobile carriers
+    servers.push(
+      {
+        urls: [
+          'turn:openrelay.metered.ca:80',
+          'turn:openrelay.metered.ca:443',
+          'turn:openrelay.metered.ca:443?transport=tcp',
+        ],
+        username: 'openrelayproject',
+        credential: 'openrelayproject',
+      }
+    );
+  }
+  return servers;
 }
 
 function makeCode() {
@@ -90,13 +146,6 @@ async function readBody(req) {
   return raw ? JSON.parse(raw) : {};
 }
 
-function ensureSlots(room) {
-  if (!room.slots || typeof room.slots !== 'object') {
-    room.slots = { 1: null, 2: null, 3: null };
-  }
-  return room.slots;
-}
-
 module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -104,17 +153,21 @@ module.exports = async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       const url = new URL(req.url, 'http://localhost');
+      if (url.searchParams.get('ice') === '1') {
+        res.statusCode = 200;
+        return res.end(JSON.stringify({ iceServers: buildIceServers() }));
+      }
       const code = (url.searchParams.get('code') || '').trim().toUpperCase();
       if (!/^[A-Z0-9]{4}$/.test(code)) {
         res.statusCode = 400;
         return res.end(JSON.stringify({ error: 'Codigo invalido' }));
       }
-      const room = await getRoom(code);
-      if (!room) {
+      const meta = await kvGet(metaKey(code));
+      if (!meta) {
         res.statusCode = 404;
         return res.end(JSON.stringify({ error: 'Sala no encontrada o expirada' }));
       }
-      const slots = ensureSlots(room);
+
       const slotParam = url.searchParams.get('slot');
       const tokenParam = url.searchParams.get('token');
 
@@ -125,7 +178,7 @@ module.exports = async function handler(req, res) {
           res.statusCode = 400;
           return res.end(JSON.stringify({ error: 'Plaza invalida' }));
         }
-        const entry = slots[s];
+        const entry = await kvGet(slotKey(code, s));
         if (!entry || (tokenParam && entry.token !== tokenParam)) {
           res.statusCode = 404;
           return res.end(JSON.stringify({ error: 'Plaza liberada' }));
@@ -134,20 +187,17 @@ module.exports = async function handler(req, res) {
         return res.end(JSON.stringify({ code, slot: s, answer: entry.answer || null }));
       }
 
-      // Host polling for pending guest offers across slots 1..3
+      // Host polling for all 3 slots independently (in parallel!)
+      const [s1, s2, s3] = await Promise.all([
+        kvGet(slotKey(code, 1)),
+        kvGet(slotKey(code, 2)),
+        kvGet(slotKey(code, 3)),
+      ]);
       const out = {};
-      for (const s of [1, 2, 3]) {
-        const e = slots[s];
-        if (e) {
-          out[s] = {
-            token: e.token,
-            offer: e.answer ? null : e.offer,
-            hasAnswer: !!e.answer,
-            at: e.at,
-          };
-        } else {
-          out[s] = null;
-        }
+      for (const [s, e] of [[1, s1], [2, s2], [3, s3]]) {
+        out[s] = e
+          ? { token: e.token, offer: e.answer ? null : e.offer, hasAnswer: !!e.answer, at: e.at }
+          : null;
       }
       res.statusCode = 200;
       return res.end(JSON.stringify({ code, slots: out }));
@@ -159,15 +209,21 @@ module.exports = async function handler(req, res) {
 
       if (action === 'create') {
         let code = makeCode();
-        for (let tries = 0; tries < 6 && (await getRoom(code)); tries++) code = makeCode();
         const hostToken = makeToken();
-        await setRoom(code, {
-          hostToken,
-          slots: { 1: null, 2: null, 3: null },
-          createdAt: Date.now(),
-        });
+        let created = false;
+        for (let tries = 0; tries < 6; tries++) {
+          created = await kvSetNX(metaKey(code), { hostToken, createdAt: Date.now() });
+          if (created) break;
+          code = makeCode();
+        }
+        if (!created) throw new Error('No se pudo generar codigo');
         res.statusCode = 200;
-        return res.end(JSON.stringify({ code, hostToken, storage: redisConfig() ? 'redis' : 'memory' }));
+        return res.end(JSON.stringify({
+          code,
+          hostToken,
+          storage: redisConfig() ? 'redis' : 'memory',
+          iceServers: buildIceServers(),
+        }));
       }
 
       if (action === 'offer') {
@@ -176,17 +232,26 @@ module.exports = async function handler(req, res) {
           res.statusCode = 400;
           return res.end(JSON.stringify({ error: 'Datos de union invalidos' }));
         }
-        const room = await getRoom(code);
-        if (!room) {
+        const meta = await kvGet(metaKey(code));
+        if (!meta) {
           res.statusCode = 404;
           return res.end(JSON.stringify({ error: 'Sala no encontrada o expirada' }));
         }
-        const slots = ensureSlots(room);
         const now = Date.now();
+        const token = makeToken();
+        const entry = { token, offer: body.offer, answer: null, at: now };
         let chosen = 0;
+
+        // Atomically claim the first free (or stale unanswered) slot 1..3!
         for (const s of [1, 2, 3]) {
-          const e = slots[s];
-          if (!e || (!e.answer && now - e.at > STALE_PENDING_MS)) {
+          const key = slotKey(code, s);
+          if (await kvSetNX(key, entry)) {
+            chosen = s;
+            break;
+          }
+          const existing = await kvGet(key);
+          if (!existing || (!existing.answer && now - existing.at > STALE_PENDING_MS)) {
+            await kvSet(key, entry);
             chosen = s;
             break;
           }
@@ -195,9 +260,8 @@ module.exports = async function handler(req, res) {
           res.statusCode = 409;
           return res.end(JSON.stringify({ error: 'Sala llena (4/4)' }));
         }
-        const token = makeToken();
-        slots[chosen] = { token, offer: body.offer, answer: null, at: now };
-        await setRoom(code, room);
+        // Refresh room meta TTL
+        await kvSet(metaKey(code), meta);
         res.statusCode = 200;
         return res.end(JSON.stringify({ code, slot: chosen, token }));
       }
@@ -209,24 +273,24 @@ module.exports = async function handler(req, res) {
           res.statusCode = 400;
           return res.end(JSON.stringify({ error: 'Respuesta WebRTC invalida' }));
         }
-        const room = await getRoom(code);
-        if (!room) {
+        const meta = await kvGet(metaKey(code));
+        if (!meta) {
           res.statusCode = 404;
           return res.end(JSON.stringify({ error: 'Sala no encontrada' }));
         }
-        if (room.hostToken && body.hostToken !== room.hostToken) {
+        if (meta.hostToken && body.hostToken !== meta.hostToken) {
           res.statusCode = 403;
           return res.end(JSON.stringify({ error: 'Solo el anfitrion puede responder' }));
         }
-        const slots = ensureSlots(room);
-        const e = slots[s];
+        const key = slotKey(code, s);
+        const e = await kvGet(key);
         if (!e || (body.token && e.token !== body.token)) {
           res.statusCode = 404;
           return res.end(JSON.stringify({ error: 'Solicitud expirada' }));
         }
         e.answer = body.answer;
         e.at = Date.now();
-        await setRoom(code, room);
+        await kvSet(key, e);
         res.statusCode = 200;
         return res.end(JSON.stringify({ ok: true, code, slot: s }));
       }
@@ -238,19 +302,19 @@ module.exports = async function handler(req, res) {
           res.statusCode = 400;
           return res.end(JSON.stringify({ error: 'Parametros invalidos' }));
         }
-        const room = await getRoom(code);
-        if (!room) {
+        const meta = await kvGet(metaKey(code));
+        if (!meta) {
           res.statusCode = 200;
           return res.end(JSON.stringify({ ok: true }));
         }
-        if (room.hostToken && body.hostToken !== room.hostToken) {
+        if (meta.hostToken && body.hostToken !== meta.hostToken) {
           res.statusCode = 403;
           return res.end(JSON.stringify({ error: 'No autorizado' }));
         }
-        const slots = ensureSlots(room);
-        if (!body.token || slots[s]?.token === body.token) {
-          slots[s] = null;
-          await setRoom(code, room);
+        const key = slotKey(code, s);
+        const e = await kvGet(key);
+        if (!body.token || e?.token === body.token) {
+          await kvDel(key);
         }
         res.statusCode = 200;
         return res.end(JSON.stringify({ ok: true }));
