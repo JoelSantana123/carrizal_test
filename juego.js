@@ -53,6 +53,7 @@ function list(){
 }
 function change(next,n=0){
  if(next==='home'&&page!=='settings')homePair=null;
+ if(next==='vs'&&typeof prewarmMatchSkins==='function')prewarmMatchSkins();
  page=next;menuMusic();age=0;cursor=n;targets=[];keys.clear();held=null;pointer.active=false;screenGame.style.cursor=next==='fight'?'none':'default';syncPad()
 }
 function selectMode(id){
@@ -121,7 +122,10 @@ window.addEventListener('keydown',e=>{
  if((page==='select'||page==='gallery')&&cursor<roster.length&&['KeyQ','KeyE','KeyZ','KeyC'].includes(k)){
   stepPreviewSkin(cursor,k==='KeyQ'||k==='KeyZ'?-1:1);return
  }
- if((page==='select'||page==='gallery')&&['KeyW','KeyS','ArrowUp','ArrowDown'].includes(k)){
+ if(page==='select'&&['KeyW','KeyS','ArrowUp','ArrowDown'].includes(k)&&typeof moveSelectCursor==='function'){
+  moveSelectCursor(0,k==='KeyW'||k==='ArrowUp'?-1:1);return
+ }
+ if(page==='gallery'&&['KeyW','KeyS','ArrowUp','ArrowDown'].includes(k)){
   const cols=Math.ceil(roster.length/2);
   cursor=cursor>=roster.length?0:(cursor+cols)%roster.length;
   sound('nav');return
@@ -267,7 +271,7 @@ function galleryScreen(t){
  footer('← → PERSONAJE   /   CLIC DER. O Q E ASPECTO')
 }
 function versus(t){
- if(stage===1)streetView(t);else if(stage===2)vargasView(t);else backdrop(t);rect(ctx,0,0,640,336,'#10102a66');
+ if(stage===1)streetView(t);else if(stage===2)vargasView(t);else if(stage===3)stadiumView(t);else if(stage===4)rooftopView(t);else backdrop(t);rect(ctx,0,0,640,336,'#10102a66');
  banner(stageNames[stage],16);plaque(320,63,246,21,ink);label(party()?formats[rules.format][0]+' / '+rules.lives+' VIDAS':stage===1?'KO POR LOS LADOS O POR ARRIBA':tactile?'SALTO X2 / ESPECIAL ↑ RESCATE':'ESPACIO X2 / MAYÚS + CLIC ↑ RESCATE',320,70,1,paper);
  if(party())lineup(t);else{
  choices.forEach((n,i)=>{
@@ -296,12 +300,13 @@ function help(){
  ['Especial ↑','Recuperación desde suelo o aire. S baja de plataforma'],
  ['R / X','Mantén el escudo / esquiva en suelo o aire'],
  ['C o R + clic','Agarra de cerca y apunta para lanzar al rival'],
- ['T / Y','Definitiva con 100 de energía / burla']];
+ ['T / Y','Definitiva con 100 de energía / burla'],
+ ['Mando (1-4P)','Stick, A golpe/carga, B esp., X/Y salto, LT/RT escudo, C-Stick']];
  rows.forEach(([key,desc],i)=>{
- label(key,68,64+i*19,1,i===5?gold:blue,'left',1);
- label(desc,223,64+i*19,1,paper,'left')
+ label(key,68,58+i*18,1,i===5?gold:blue,'left',1);
+ label(desc,223,58+i*18,1,paper,'left')
  });
- label('G carga / A y D desvían el vuelo / R justo al caer evita el rebote.',320,296,1,gold);
+ label('Toque corto de salto = Short Hop / R al caer = Tech / P en selector = 2-4P local.',320,298,1,gold);
  footer('ESC  VOLVER')
 }
 function render(t){
@@ -326,8 +331,11 @@ function render(t){
  players.forEach(f=>{
  const won=f===winner,x=f.i?522:118;
  const pose=f.p.id===0?(won?'taunt':'back'):(won?'win':'lose');
- fighter(f.p,x,295,181,f.i?-1:1,pose,0,t,false,false,f);
- plaque(x,298,124,23,ink);label(f.p.name,x,305,1,won?gold:paper)
+ fighter(f.p,x,272,168,f.i?-1:1,pose,0,t,false,false,f);
+ plaque(x,276,144,44,ink,won?gold:ink);
+ label(f.p.short||f.p.name,x,282,1,won?gold:paper,'center',1);
+ label('KO '+(f.stats?.kos||0)+' / DANO '+(f.stats?.dmg||0)+'%',x,295,1,paper);
+ label('MAX COMBO '+(f.stats?.maxCombo||0),x,307,1,blue)
  })
  }
  buttons(122,232,37);footer();break;
@@ -339,8 +347,11 @@ function render(t){
 let last=performance.now();
 function frame(ms){
  const dt=Math.max(0,Math.min(.06,(ms-last)/1000));last=ms;age+=dt;now+=dt;
+ if(typeof pollGamepads==='function')pollGamepads(dt);
  if(page==='fight'&&(!online()||!net.side)){
  let remaining=dt*(mode==="training"?labRates[lab.rate]:1);while(remaining>0&&page==='fight'){let step=Math.min(remaining,1/120);tick(step);remaining-=step}
+ }else if(page==='fight'&&typeof interpolateClient==='function'){
+ interpolateClient(dt);
  }
  chargeAudioSfx();menuMusic();render(now);networkFrame(ms);requestAnimationFrame(frame)
 }

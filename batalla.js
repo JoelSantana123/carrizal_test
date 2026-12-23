@@ -3,14 +3,15 @@ const formats=[
  ['Duelo',[0,1]],['Todos contra todos',[0,1,2]],['Todos contra todos',[0,1,2,3]],
  ['Equipos 2 vs 2',[0,0,1,1]],['Desafío 1 vs 2',[0,1,1]],['Desafío 1 vs 3',[0,1,1,1]]
 ];
-const rules={format:0,watch:false,lives:3};
+const rules={format:0,watch:false,lives:3,humans:1,cpuLevel:1};
+const cpuLevelNames=['Fácil','Normal','Difícil','Jefe'];
 const party=()=>mode==='party';
 const groups=()=>formats[rules.format][1];
 const teams=()=>party()&&rules.format>=3;
 const sideOf=i=>teams()?groups()[i]:i;
-const cpuSlot=i=>!online()&&(i!==0||party()&&rules.watch);
-const watching=()=>party()&&(rules.watch||!players[0]?.lives);
-const slotName=i=>cpuSlot(i)?'CPU'+(i+1):'TÚ';
+const cpuSlot=i=>!online()&&(party()?(rules.watch||i>=rules.humans):i!==0);
+const watching=()=>party()&&(rules.watch||!players.some(f=>!cpuSlot(f.i)&&f.lives>0));
+const slotName=i=>cpuSlot(i)?'CPU'+(i+1):(party()&&rules.humans>1?'J'+(i+1):'TÚ');
 const tint=i=>teams()?['#ff7569',blue][sideOf(i)]:[gold,blue,'#ff82bc','#8fff93'][i];
 const teamName=i=>sideOf(i)?'AZUL':'ROJO';
 const competitors=()=>players.filter(f=>f.lives>0);
@@ -49,9 +50,10 @@ function lineup(t){
   const x=320+(i-(choices.length-1)/2)*153,c=tint(i);
   oval(ctx,x,253,57,6,'#16193199');
   fighter(roster[id],x,253,page==='ko'?85:142,i<choices.length/2?1:-1,'idle',0,t+i,false,false,null,choiceSkins[i]||0);
-  plaque(x,261,142,45,ink,c);
-  label(id===10?roster[id].short:roster[id].name,x,269,2,paper,'center',1);
-  label(slotName(i)+(teams()?' / '+teamName(i):'')+(page==='ko'?' / '+(players[i].lives||'KO'):''),x,291,1,c)
+  plaque(x,261,142,page==='ko'?52:45,ink,c);
+  label(id===10?roster[id].short:roster[id].name,x,268,2,paper,'center',1);
+  label(slotName(i)+(teams()?' / '+teamName(i):'')+(page==='ko'?' / '+(players[i].lives||'KO'):''),x,289,1,c);
+  if(page==='ko'&&players[i]?.stats)label('KO '+(players[i].stats.kos||0)+' / '+(players[i].stats.dmg||0)+'% / C'+(players[i].stats.maxCombo||0),x,301,1,paper)
  })
 }
 function partyHud(t){
@@ -67,7 +69,8 @@ function partyHud(t){
   rect(ctx,x+45,41,(w-58)*f.energy/100,3,f.energy>=100?gold:c);
   rect(ctx,x+45,38,(w-58)*Math.max(0,f.shield)/100,1,paper);
   if(f.lives){
-   const info=f.p.id===7?'GEMAS '+(f.armed||f.gems):f.p.id===6?'TORTITAS '+f.cakes:
+   const info=f.p.id===12?(f.cameraMode?'CAMARA LISTA!':''):f.p.id===9?(f.plushReady?'OSITO LISTO!':f.plushFill?'OSITO '+f.plushFill+'/3':''):
+    f.p.id===7?'GEMAS '+(f.armed||f.gems):f.p.id===6?'TORTITAS '+f.cakes:
     f.p.id===5?f.glass?'ROTA '+Math.ceil(f.glass)+' S':'RON '+f.wear+'%':f.p.id===3?'CORNETTO '+Math.floor(f.cornetto)+'%':'';
    if(info){plaque(x+w/2,50,98,14,ink);label(info,x+w/2,54,1,c)}
   }

@@ -117,6 +117,14 @@ function hitSfx(f,m,damage,block,strong){
  case 11:
   if(['jab','cross','hook','ult'].includes(n))return strong?'alas':'pico';
   if(n==='rescue'||n==='rise')return 'alas';
+  break;
+ case 12:
+  if(n==='filmWhip')return 'roce';
+  if(n==='instaStone')return 'peso';
+  if(n==='cineFlash')return 'cristal';
+  if(n==='cineHolo')return 'palmas';
+  if(n==='lowKick'||n==='rise'||n==='rescue')return 'patada';
+  break;
  }
  if(n==='lowKick'||n==='sweep')return 'patada';
  return strong?'gancho':damage<=6?'nudillos':'directo'

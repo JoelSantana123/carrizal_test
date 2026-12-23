@@ -65,7 +65,8 @@ function titleMenu(t){
  menuText(['¡A luchar!','Practica','El elenco','Opciones','En línea','Hasta pronto'][cursor],462,282,38,paper,'center',300);
  label(['DUELOS / EQUIPOS / TODOS CONTRA TODOS','PRUEBA TUS COMBOS','CONOCE A LOS LUCHADORES','AUDIO Y CONTROLES','CREA O ÚNETE A UNA SALA','CERRAR EL JUEGO'][cursor],462,310,1,menuGold);
  rect(ctx,0,336,640,24,'#080d21');label(tactile?'TOCA UNA OPCIÓN':'↑ ↓  ELEGIR     ENTER  ACEPTAR',15,345,1,paper,'left');
- label('GRAN CANARIA',623,345,1,menuBlue,'right');menuSound(544,9)
+ const nPads=typeof connectedPads==='function'?connectedPads().length:0;
+ label(nPads?nPads+(nPads===1?' MANDO':' MANDOS'):'GRAN CANARIA',623,345,1,nPads?menuGold:menuBlue,'right');menuSound(544,9)
 }
 const formatNames=['Duelo','Libre x3','Libre x4','2 vs 2','1 vs 2','1 vs 3'];
 let locked=[];
@@ -82,10 +83,18 @@ function matchRule(i,step=1){
    rules.format=(rules.format+step+formats.length)%formats.length;
    choices=groups().map((_,j)=>choices[j]??j);
    choiceSkins=choices.map((_,j)=>choiceSkins[j]||0);
-   locked=choices.map((_,j)=>!!locked[j]);picking=Math.min(picking,choices.length-1)
+   locked=choices.map((_,j)=>!!locked[j]);picking=Math.min(picking,choices.length-1);
+   if(rules.humans>choices.length)rules.humans=choices.length;
   }
-  if(i===1)rules.watch=!rules.watch;
-  if(i===2)rules.lives=(rules.lives-1+step+5)%5+1
+  if(i===1){
+   const maxH=choices.length;
+   const states=[...Array(maxH).keys()].map(n=>n+1).concat([0]);
+   const cur=rules.watch?0:Math.max(1,Math.min(maxH,rules.humans));
+   const next=states[(states.indexOf(cur)+step+states.length)%states.length];
+   rules.watch=next===0;rules.humans=next===0?0:next
+  }
+  if(i===2)rules.lives=(rules.lives-1+step+5)%5+1;
+  if(i===4)rules.cpuLevel=(rules.cpuLevel+step+cpuLevelNames.length)%cpuLevelNames.length;
  }
  sound('nav');syncPad()
 }
@@ -113,7 +122,7 @@ function quickFight(){
 function localSelect(){return page==='select'&&!online()}
 function selectorKey(k){
  if(!localSelect())return false;
- const idx=['KeyM','KeyP','KeyV','KeyB'].indexOf(k);
+ const idx=['KeyM','KeyP','KeyV','KeyB','KeyI'].indexOf(k);
  if(idx>=0)matchRule(idx);
  else if(k==='KeyR'){sound('ok');pickLocal(roster.length)}
  else if(k==='Space'||locked.every(Boolean)&&['Enter','NumpadEnter','KeyF'].includes(k))quickFight();
@@ -121,12 +130,27 @@ function selectorKey(k){
  else return false;
  return true
 }
+function moveSelectCursor(dx,dy){
+ const cols=Math.ceil(roster.length/2),total=roster.length+1;
+ if(dx){
+  cursor=(cursor+dx+total)%total;
+ }else if(dy){
+  if(cursor===roster.length)cursor=dy>0?cols:0;
+  else{
+   const row=Math.floor(cursor/cols),col=cursor%cols;
+   const nextRow=(row+dy+2)%2;
+   const cand=nextRow*cols+col;
+   cursor=cand<roster.length?cand:roster.length-1;
+  }
+ }
+ sound('nav')
+}
 
 const mapThumbs=[];
 function menuMap(t){
  if(!mapThumbs[stage]){
   ctx.save();ctx.setTransform(2,0,0,2,0,0);
-  if(stage===2)vargasView(t);else if(stage===1)streetView(t);else pier(t);
+  if(stage===2)vargasView(t);else if(stage===1)streetView(t);else if(stage===3)stadiumView(t);else if(stage===4)rooftopView(t);else pier(t);
   const c=layer(106,58);c.drawImage(screenGame,0,0,106,58);mapThumbs[stage]=c.canvas;
   ctx.restore()
  }
@@ -147,13 +171,14 @@ function battleSelect(t){
   menuAction(x,5,w,33,()=>matchRule(id))
  };
  if(party()){
-  rule(132,103,'M / FORMATO',formatNames[rules.format],0);
-  rule(238,100,'P / CONTROL',rules.watch?'Solo CPU':'Jugar',1);
-  rule(341,83,'V / VIDAS',rules.lives,2)
+  rule(118,92,'M / MODO',formatNames[rules.format],0);
+  rule(213,92,'P / JUG.',rules.watch?'Solo CPU':rules.humans===1?'1 Jug':rules.humans+' Jug',1);
+  rule(308,62,'V / VIDAS',rules.lives,2);
+  rule(373,74,'I / CPU',cpuLevelNames[rules.cpuLevel],4)
  }
  if(!netPlay){
-  rule(427,201,'B / ESCENARIO',stageNames[stage],3);
-  ctx.drawImage(mapThumbs[stage],558,7,53,29)
+  rule(450,178,'B / ESCENARIO',stageNames[stage],3);
+  ctx.drawImage(mapThumbs[stage],564,7,48,29)
  }
  else label('ELIGE TU LUCHADOR',620,18,1,menuGold,'right');
  const cols=Math.ceil(roster.length/2),cw=564/cols;

@@ -6,11 +6,16 @@ function rect(c,x,y,w,h,color){
  c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))
 }
 function line(c,x,y,u,v,col,size=1){
- const n=Math.max(Math.abs(u-x),Math.abs(y-v),1);
- for(let i=0;i<=n;i++)rect(c,x+(u-x)*i/n-Math.floor(size/2),y+(v-y)*i/n-Math.floor(size/2),size,size,col)
+ c.save();
+ c.strokeStyle=col;c.lineWidth=size;c.lineCap='square';
+ c.beginPath();c.moveTo(Math.round(x),Math.round(y));c.lineTo(Math.round(u),Math.round(v));c.stroke();
+ c.restore()
 }
 function oval(c,x,y,w,h,col){
- for(let j=-h;j<=h;j++){let r=Math.round(w*Math.sqrt(1-j*j/(h*h)));rect(c,x-r,y+j,2*r+1,1,col)}
+ if(w<=0||h<=0)return;
+ c.fillStyle=col;c.beginPath();
+ c.ellipse(Math.round(x),Math.round(y),Math.max(.5,w),Math.max(.5,h),0,0,Math.PI*2);
+ c.fill()
 }
 function layer(w,h){
  const a=document.createElement('canvas');a.width=w;a.height=h;return a.getContext('2d')

@@ -60,7 +60,11 @@ function connectRoom(){
 const hasRoomUrl=()=>/^\/duelo\/[a-f0-9]{36}$/.test(location.pathname);
 const isHostOrigin=()=>['127.0.0.1','localhost'].includes(location.hostname)&&hasRoomUrl();
 const isWebHosting=()=>location.protocol.startsWith('http')&&!hasRoomUrl();
-const iceConfig={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]};
+const iceConfig={iceServers:[
+ {urls:'stun:stun.l.google.com:19302'},
+ {urls:'stun:stun1.l.google.com:19302'},
+ {urls:'stun:stun.cloudflare.com:3478'}
+]};
 
 function gatherIce(pc,timeoutMs=2400){
  return new Promise(resolve=>{
@@ -165,7 +169,7 @@ function roomOptions(){
   return ['Crear sala','Unirse','Volver']
  }
  if(!net.ws&&!net.pc)return ['Reintentar',...(isHostOrigin()||isWebHosting()?['Nueva sala']:[]),'Salir al menú'];
- return [...(net.paired?['Volver a elegir']:[]),...(net.invite?['Copiar enlace']:[]),...(isHostOrigin()||isWebHosting()?['Nueva sala']:[]),'Salir de la sala']
+ return [...(net.paired?['Volver a elegir']:[]),...(net.code&&!net.paired?['Copiar código']:[]),...(net.invite?['Copiar enlace']:[]),...(isHostOrigin()||isWebHosting()?['Nueva sala']:[]),'Salir de la sala']
 }
 function roomAction(n){
  const option=roomOptions()[n];
@@ -190,6 +194,11 @@ function roomAction(n){
   else alert('Código o invitación no válida.');
   return
  }
+ if(option==='Copiar código'){
+  if(!navigator.clipboard)return prompt('Código de sala',net.code);
+  navigator.clipboard.writeText(net.code).then(()=>{net.status='SALA '+net.code+' - CÓDIGO COPIADO!'}).catch(()=>prompt('Código de sala',net.code));
+  return
+ }
  if(option==='Copiar enlace'){
   const link=net.invite;
   if(!navigator.clipboard)return prompt('Copia la invitación',link);
@@ -199,11 +208,19 @@ function roomAction(n){
  leaveRoom()
 }
 function roomScreen(t){
- showcase(t);rect(ctx,0,0,640,336,'#10102a77');banner('DUELO ONLINE',32);
- sheet(132,86,376,226);
- label(online()?net.status:hasRoomUrl()?'SALA LISTA PARA RECONECTAR':'PARTIDA PRIVADA 1 VS 1',320,105,2,gold);
- label(!online()?(hasRoomUrl()?'Puedes volver a tu sala o abrir una nueva sin cerrar la consola.':isWebHosting()?'Crea una sala web con código o únete a la de tu amigo.':'Abre Jugar-online.cmd en el PC para invitar.'):net.invite?'Comparte el enlace o el código y mantén esta pestaña abierta.':'Solo dos jugadores por sala.',320,139,1,paper);
- buttons(166,228,36);footer('ENTER  ACEPTAR      ESC  VOLVER')
+ showcase(t);rect(ctx,0,0,640,336,'#10102a77');banner('DUELO ONLINE',26);
+ sheet(124,72,392,246);
+ label(online()?net.status:hasRoomUrl()?'SALA LISTA PARA RECONECTAR':'PARTIDA PRIVADA 1 VS 1',320,88,2,gold);
+ if(online()&&net.code&&!net.paired){
+  plaque(320,113,180,28,ink,blue);
+  label('CÓDIGO: '+net.code,320,120,2,paper,'center',1);
+  label('Pasa este código o copia el enlace a tu amigo.',320,147,1,paper);
+  buttons(164,228,33);
+ }else{
+  label(!online()?(hasRoomUrl()?'Puedes volver a tu sala o abrir una nueva sin cerrar la consola.':isWebHosting()?'Crea una sala web con código o únete a la de tu amigo.':'Abre Jugar-online.cmd en el PC para invitar.'):net.invite?'Comparte el enlace o el código y mantén esta pestaña abierta.':'Solo dos jugadores por sala.',320,124,1,paper);
+  buttons(152,228,35);
+ }
+ footer('ENTER  ACEPTAR      ESC  VOLVER')
 }
 function netChoose(){
  net.picked=[false,false];net.votes=[false,false];picking=0;choices=[0,1];choiceSkins=[0,0];
@@ -276,15 +293,17 @@ function backOnline(){
 }
 function sendControls(action){
  if(!online()||!net.side||page!=='fight')return;
- const f=players[1],a=aim(f);
- netSend({k:'input',round:net.round,seq:++net.seq,axis:a.axis,down:keys.has('KeyS'),guard:keys.has('KeyR'),
-  spring:springHeld(),bite:biteHeld(),lift:flightHeld(),glide:glideHeld(),charging:chargeLevel(),dir:a.dir,zone:a.zone,action},true)
+ const f=players[1],a=aim(f),gp=typeof padInput==='function'?padInput(0):null;
+ netSend({k:'input',round:net.round,seq:++net.seq,axis:gp?.active?gp.axis:a.axis,down:gp?.active?gp.down:keys.has('KeyS'),
+  guard:gp?.active?gp.guard:keys.has('KeyR'),jumpHeld:gp?.active?gp.jumpHeld:keys.has('Space'),
+  spring:springHeld(),bite:biteHeld(),lift:flightHeld(),glide:glideHeld(),charging:chargeLevel(),
+  dir:gp?.active?gp.dir:a.dir,zone:gp?.active?gp.zone:a.zone,action},true)
 }
 const unit=x=>x===1||x===-1?x:0;
 function readControls(m){
  if(page!=='fight'||m.round!==net.round||!Number.isSafeInteger(m.seq)||m.seq<=(net.remote.seq||0))return;
  const f=players[1],a={dir:unit(m.dir)||f.face,axis:unit(m.axis),zone:['up','side','near','down'].includes(m.zone)?m.zone:'near'};
- net.remote={seq:m.seq,at:performance.now(),a,guard:!!m.guard,down:!!m.down,spring:!!m.spring,bite:!!m.bite,lift:!!m.lift,glide:!!m.glide,charging:Number.isFinite(m.charging)?Math.min(1,Math.max(0,m.charging)):0};
+ net.remote={seq:m.seq,at:performance.now(),a,guard:!!m.guard,down:!!m.down,jumpHeld:!!m.jumpHeld,spring:!!m.spring,bite:!!m.bite,lift:!!m.lift,glide:!!m.glide,charging:Number.isFinite(m.charging)?Math.min(1,Math.max(0,m.charging)):0};
  const q=m.action;
  if(!q)return;
  if(q.n==='rx'&&f.p.id===3&&Number.isFinite(q.x)&&Number.isFinite(q.y)&&Math.abs(q.x)<3000&&Math.abs(q.y)<3000){
@@ -295,9 +314,9 @@ function readControls(m){
  f.queue.push({n:q.n,a,charge:q.n===5&&Number.isFinite(q.charge)?Math.max(0,Math.min(1,q.charge)):0,until:elapsed+.11})
 }
 function snapshot(){
- const fighters=players.map(({p,queue,...f})=>({...f,id:p.id}));
- const projectiles=shots.map(({owner,launchedBy,...s})=>({...s,owner:owner.i,by:launchedBy?.i}));
- netSend({k:'state',seq:++net.seq,round:net.round,fighters,projectiles,wardrobes,plates,sparks:sparks.slice(-45),elapsed,burst,shake,finish,blows:blows.slice(-22),
+ const fighters=players.map(({p,queue,ground,_netX,_netY,recentMoves,...f})=>({...f,id:p.id,gIdx:ground?decks.indexOf(ground):-1}));
+ const projectiles=shots.map(({owner,launchedBy,ground,...s})=>({...s,owner:owner.i,by:launchedBy?.i}));
+ netSend({k:'state',seq:++net.seq,round:net.round,fighters,projectiles,wardrobes,plates,sparks:sparks.slice(-40),elapsed,cdown:typeof countdown==='number'?countdown:0,burst,shake,finish,blows:blows.slice(-20),
   sounds:net.sounds.splice(0,16),winner:winner?.i},true)
 }
 function applyState(m){
@@ -306,15 +325,34 @@ function applyState(m){
  if(page==='vs')startFight();
  m.fighters.forEach((s,i)=>{
   const f=players[i];if(i===1&&(f.lives!==s.lives||s.stun))held=null;
+  const prevX=f.x,prevY=f.y,sameLife=f.lives===s.lives&&Number.isFinite(prevX)&&Number.isFinite(prevY);
   for(const k of ['climb','move','ledge','flight','exit','ground','hitBy'])if(!(k in s))f[k]=null;
   for(const k of ['carrying','pausedHit','sky','gliding','plushReady','cameraMode'])if(!(k in s))f[k]=false;
-  for(const k of ['load','stop','recoil','lag','land','brake','jumpFX','stride','smokeAt','plushFill'])if(!(k in s))f[k]=0;
-  Object.assign(f,s,{p:roster[s.id]})
+  for(const k of ['load','stop','recoil','lag','land','brake','jumpFX','stride','smokeAt','plushFill','shieldStun'])if(!(k in s))f[k]=0;
+  Object.assign(f,s,{p:roster[s.id],ground:s.gIdx>=0?(decks[s.gIdx]||null):null});
+  f._netX=s.x;f._netY=s.y;
+  // Smooth client interpolation unless teleporting / respawning!
+  if(sameLife&&Math.hypot(s.x-prevX,s.y-prevY)<150){
+   f.x=prevX+(s.x-prevX)*.38;f.y=prevY+(s.y-prevY)*.38
+  }
  });
  shots=m.projectiles.map(s=>({...s,owner:players[s.owner],launchedBy:players[s.by]}));
- wardrobes=m.wardrobes;plates=m.plates;sparks=m.sparks;elapsed=m.elapsed;burst=m.burst;shake=m.shake;finish=m.finish;blows=m.blows||[];
+ wardrobes=m.wardrobes;plates=m.plates;sparks=m.sparks;elapsed=m.elapsed;if(typeof m.cdown==='number')countdown=m.cdown;burst=m.burst;shake=m.shake;finish=m.finish;blows=m.blows||[];
  m.sounds.forEach(sound);
  if(m.winner!=null&&page!=='ko'){winner=players[m.winner];change('ko')}
+}
+function interpolateClient(dt){
+ if(!online()||!net.side||page!=='fight')return;
+ const k=1-Math.exp(-dt*28);
+ for(const f of players){
+  if(Number.isFinite(f._netX)){
+   f.x+=(f._netX-f.x)*k;f.y+=(f._netY-f.y)*k
+  }
+ }
+ for(const s of shots){
+  if(Number.isFinite(s.vx))s.x+=s.vx*dt*.55;
+  if(Number.isFinite(s.vy))s.y+=s.vy*dt*.55;
+ }
 }
 function receive(data,server){
  if(!online()||typeof data!=='string')return;

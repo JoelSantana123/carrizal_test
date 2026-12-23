@@ -230,3 +230,27 @@ function autoDistinctSkin(id,chosen,slot){
  }
  return s
 }
+function prewarmMatchSkins(){
+ const prev=_drawSkin;
+ try{
+  choices.forEach((id,i)=>{
+   const sk=clampSkin(id,choiceSkins[i]||0);
+   if(!sk||skinDef(id,sk).custom)return;
+   _drawSkin=sk;
+   const list=[];
+   if(id<=4){
+    const b=[0,1,4,6,8][id],e=[2,3,5,7,9][id];
+    if(sheets[b])list.push(sheets[b]);
+    if(sheets[e])list.push(sheets[e]);
+    if(id===0&&typeof joelSheet!=='undefined')list.push(joelSheet);
+    if(id===1&&typeof aerialSheet!=='undefined')list.push(aerialSheet);
+    if(id===2&&typeof nalaAerialSheet!=='undefined')list.push(nalaAerialSheet);
+    if(id===3&&typeof carmenAerialSheet!=='undefined')list.push(carmenAerialSheet);
+    if(id===4&&typeof marucaAerialSheet!=='undefined')list.push(marucaAerialSheet);
+   }else if(id===12&&typeof belenSheets!=='undefined'){
+    list.push(belenSheets[0],belenSheets[1]);
+   }
+   for(const img of list)if(img?.naturalWidth)skinSheet(img,id);
+  });
+ }finally{_drawSkin=prev}
+}

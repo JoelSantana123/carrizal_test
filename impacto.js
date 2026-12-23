@@ -85,7 +85,8 @@ function motionTick(f,dt){
 function floorResponse(f,deck){
  if(!f.flight||!f.stun||f.flight.bounce||f.vy<365)return false;
  f.flight.bounce=true;
- if(f.techUntil>=elapsed){
+ const cpuTech=cpuSlot(f.i)&&party()&&rules.cpuLevel>=2&&Math.random()<(rules.cpuLevel===3?.75:.42);
+ if(f.techUntil>=elapsed||cpuTech){
   f.techUntil=0;f.stun=0;f.inv=.22;f.flight=null;f.vx*=.3;
   notice(f,'RECUPERACIÓN',.45);sound('tip');return false
  }
