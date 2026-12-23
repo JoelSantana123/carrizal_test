@@ -5,7 +5,7 @@ function emptyRemote(slot=1,seq=0){
  return {seq,at:0,a:{dir:(typeof players!=='undefined'&&players[slot]?.face)||-1,axis:0,zone:'near'},down:false,guard:false,jumpHeld:false,spring:false,bite:false,lift:false,glide:false,charging:0}
 }
 const net={
- side:0,paired:false,invite:'',code:'',hostToken:'',guestToken:'',
+ side:0,paired:false,invite:'',code:'',hostToken:'',guestToken:'',storage:'',
  status:'',ping:0,round:0,seq:0,lastState:0,
  peers:{},pc:null,dc:null,ws:null,
  humans:[true,false,false,false],
@@ -296,6 +296,7 @@ async function createWebRoom(){
   if(!r.ok||!d.code)throw new Error(d.error||'Error al crear sala');
   net.code=d.code;
   net.hostToken=d.hostToken||'';
+  net.storage=d.storage||'';
   net.invite=location.origin+location.pathname+'?sala='+d.code;
   net.status='SALA '+d.code+' - ESPERANDO JUGADORES';
   // Keep polling for new guests (up to 4 total!) while in room / select
@@ -421,7 +422,7 @@ function roomOptions(){
   if(hasRoomUrl())return ['Volver a la sala',...(isHostOrigin()?['Nueva sala']:[]),'Unirse','Volver'];
   return ['Crear sala (2-4P)','Unirse por código','Volver']
  }
- if(!net.ws&&!net.code&&!net.pc)return ['Reintentar',...(isHostOrigin()||isWebHosting()?['Nueva sala']:[]),'Salir al menú'];
+ if(!net.ws&&!net.pc&&!net.poll&&!net.paired)return ['Reintentar',...(isHostOrigin()||isWebHosting()?['Nueva sala']:[]),'Salir al menú'];
  if(!net.side){
   return [
    ...(net.paired?['Elegir luchadores']:[]),
@@ -482,10 +483,10 @@ function roomScreen(t){
   menuAction(506,18,118,24,openPadConfig)
  }
 
- if(!online()||(!net.code&&!net.paired)){
+ if(!online()||(!net.paired&&!net.pc&&!net.poll&&!net.ws)){
   sheet(124,68,392,250);
-  label(online()?net.status:hasRoomUrl()?'SALA LISTA PARA RECONECTAR':'PARTIDA PRIVADA (2 A 4 JUGADORES)',320,86,2,gold);
-  label(!online()?(hasRoomUrl()?'Puedes volver a tu sala o abrir una nueva sin cerrar la consola.':isWebHosting()?'1 vs 1, 1v1v1, 2 vs 1, 2 vs 2 o FFA de 4 (+ CPU). Un solo enlace para todos.':'Abre Jugar-online.cmd en el PC para invitar.'):'Un solo código y enlace para hasta 4 jugadores.',320,122,1,paper);
+  label(online()?net.status:hasRoomUrl()?'SALA LISTA PARA RECONECTAR':'PARTIDA PRIVADA (2 A 4 JUGADORES)',320,86,online()?1:2,gold);
+  label(!online()?(hasRoomUrl()?'Puedes volver a tu sala o abrir una nueva sin cerrar la consola.':isWebHosting()?'1 vs 1, 1v1v1, 2 vs 1, 2 vs 2 o FFA de 4 (+ CPU). Un solo enlace para todos.':'Abre Jugar-online.cmd en el PC para invitar.'):'Comprueba el código o pide al anfitrión que cree una nueva sala.',320,122,1,paper);
   buttons(156,244,36);
   footer('ENTER  ACEPTAR      ESC  VOLVER');
   return
@@ -561,9 +562,10 @@ function roomScreen(t){
 
  label(!net.side?(net.paired?'Pasa el código/enlace a hasta 3 amigos o pulsa ELEGIR LUCHADORES (los huecos se rellenan con CPU).':'Comparte el código '+net.code+' o el enlace con hasta 3 amigos.'):'El anfitrión configura el modo y arranca la selección simultánea.',320,256,1,paper);
  if(!net.side&&net.code){
-  label('ENLACE UNICO: ?SALA='+net.code+'   /   JUGADORES: '+onlineHumanCount()+'/'+slotCount,320,276,1,blue);
+  const noRedis=net.storage==='memory'&&!['127.0.0.1','localhost'].includes(location.hostname);
+  label(noRedis?'AVISO: CONECTA UPSTASH REDIS EN VERCEL (STORAGE) PARA EVITAR 404':'ENLACE UNICO: ?SALA='+net.code+'   /   JUGADORES: '+onlineHumanCount()+'/'+slotCount,320,276,1,noRedis?orange:blue);
  }else if(net.side){
-  label('CONECTADO EN SALA '+net.code+' COMO J'+(net.side+1)+'   /   '+net.ping+' MS',320,276,1,blue);
+  label((net.paired?'CONECTADO EN SALA ':'CONECTANDO A SALA ')+net.code+' COMO J'+(net.side+1)+(net.paired?'   /   '+net.ping+' MS':'...'),320,276,1,blue);
  }
  footer(!net.side?'← → ELEGIR BOTON    ENTER ACEPTAR    CLIC EN REGLAS PARA CAMBIAR    ESC SALIR':'ESPERANDO AL ANFITRION      ESC SALIR')
 }
