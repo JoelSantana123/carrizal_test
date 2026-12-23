@@ -1,17 +1,17 @@
 'use strict';
 const formats=[
- ['Duelo',[0,1]],['Todos contra todos',[0,1,2]],['Todos contra todos',[0,1,2,3]],
- ['Equipos 2 vs 2',[0,0,1,1]],['Desafío 1 vs 2',[0,1,1]],['Desafío 1 vs 3',[0,1,1,1]]
+ ['Duelo 1 vs 1',[0,1]],['1 vs 1 vs 1',[0,1,2]],['FFA de 4',[0,1,2,3]],
+ ['Equipos 2 vs 2',[0,0,1,1]],['Equipos 2 vs 1',[0,0,1]],['Desafío 1 vs 3',[0,1,1,1]]
 ];
 const rules={format:0,watch:false,lives:3,humans:1,cpuLevel:1};
 const cpuLevelNames=['Fácil','Normal','Difícil','Jefe'];
 const party=()=>mode==='party';
 const groups=()=>formats[rules.format][1];
-const teams=()=>party()&&rules.format>=3;
+const teams=()=>(party()||online())&&rules.format>=3;
 const sideOf=i=>teams()?groups()[i]:i;
-const cpuSlot=i=>!online()&&(party()?(rules.watch||i>=rules.humans):i!==0);
-const watching=()=>party()&&(rules.watch||!players.some(f=>!cpuSlot(f.i)&&f.lives>0));
-const slotName=i=>cpuSlot(i)?'CPU'+(i+1):(party()&&rules.humans>1?'J'+(i+1):'TÚ');
+const cpuSlot=i=>online()?!net.humans[i]:(party()?(rules.watch||i>=rules.humans):i!==0);
+const watching=()=>online()?!players[mine()]?.lives:(party()&&(rules.watch||!players.some(f=>!cpuSlot(f.i)&&f.lives>0)));
+const slotName=i=>cpuSlot(i)?'CPU'+(i+1):(online()?(i===mine()?'TÚ':'J'+(i+1)):(party()&&rules.humans>1?'J'+(i+1):'TÚ'));
 const tint=i=>teams()?['#ff7569',blue][sideOf(i)]:[gold,blue,'#ff82bc','#8fff93'][i];
 const teamName=i=>sideOf(i)?'AZUL':'ROJO';
 const competitors=()=>players.filter(f=>f.lives>0);
@@ -82,8 +82,8 @@ function partyHud(t){
  if(burst&&t-burst.at<1)banner(slotName(burst.i)+' FUERA!',54);
  if(!burst?.final)competitors().forEach(offscreen);
  if(!watching()){
-  skillHud(players[0]);aimHud(players[0]);
-  if(tactile)updatePad(players[0]);
+  const me=players[mine()]||players[0];
+  if(me){skillHud(me);aimHud(me);if(tactile)updatePad(me)}
   footer('A D MOVER   ESPACIO SALTO   CLIC GOLPE   ESC PAUSA')
  }else{
   footer('ESPECTADOR   /   ESC O CLIC PARA PAUSAR');

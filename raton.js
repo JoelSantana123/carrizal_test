@@ -21,7 +21,7 @@ function setPointer(e){
  pointer.active=true
 }
 function aim(f){
- if(remote(f))return net.remote.a||{dir:f.face,zone:'near',axis:0};
+ if(remote(f))return remoteOf(f).a||{dir:f.face,zone:'near',axis:0};
  const x=320+(f.x-camX)*zoom,y=camY+(f.y-(f.p.id===2?350:375))*zoom;
  const dx=pointer.x-x,dy=pointer.y-y;
  const dir=pointer.active&&Math.abs(dx)>5?Math.sign(dx):f.face;
@@ -143,7 +143,7 @@ function directional(f,b,q){
  f.move={name:'grab',duration:.48,time:0,hit:true};
  if(!b.inv&&Math.abs(b.x-f.x)<78&&Math.abs(b.y-f.y)<56){
  f.face=Math.sign(b.x-f.x)||a.dir;
- if(!b.i)held=null;
+ if(b.i===mine())held=null;
  if(b.carrying)throwCabinet(b,true);
  b.stun=.35;b.move=null;b.guard=false;b.duck=false;b.gliding=false;b.climb=null;
  if(b.ledge){b.ledge=null;b.ledgeCd=.65;b.ground=null}
@@ -212,7 +212,7 @@ function directional(f,b,q){
  f.next=(step+1)%3;f.chain=combo?duration+.32:0;f.duck=false;
  if(f.p.id===3&&up){
   f.glideReady=true;
-  if(!air&&(charge>0||(remote(f)?net.remote.lift:keys.has('Space')))){f.vy=-380;f.ground=null}
+  if(!air&&(charge>0||(remote(f)?remoteOf(f).lift:keys.has('Space')))){f.vy=-380;f.ground=null}
   for(let i=0;i<6;i++)sparks.push({x:f.x+(Math.random()-.5)*40,y:f.y-95,vx:(Math.random()-.5)*120,vy:-90-Math.random()*70,life:.28,col:paper});
   sound('roce');return
  }

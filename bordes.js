@@ -155,7 +155,7 @@ function updateLedge(f,b,dt,cpu,axis,down){
   if(n===19){ledgeAction(f,'drop');return}
   if([4,5,7,8,9,10,11,15,16,17].includes(n)){ledgeAction(f,'attack');return}
  }
- if(remote(f)?net.remote.guard:keys.has(controls[6])){ledgeAction(f,'roll');return}
+ if(remote(f)?remoteOf(f).guard:keys.has(controls[6])){ledgeAction(f,'roll');return}
  if(down||axis===side){ledgeAction(f,'drop');return}
  if(axis===inDir){ledgeAction(f,'normal');return}
 }

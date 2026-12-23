@@ -18,7 +18,7 @@ function makePlayer(i,lives=3,prevStats=null){
 }
 function startFight(){
  decks=stage===1?[[-600,1240,300]]:stage===2?[pierDecks[0]]:stage===3?stadiumDecks:stage===4?[pierDecks[0],[215,425,152]]:pierDecks;
- wardrobes=[];plates=[];players=choices.map((_,i)=>makePlayer(i,party()?rules.lives:3));elapsed=shake=0;blows=[];finish=null;resetLabStats();winner=burst=null;shots=[];sparks=[];
+ wardrobes=[];plates=[];players=choices.map((_,i)=>makePlayer(i,(party()||online())?rules.lives:3));elapsed=shake=0;blows=[];finish=null;resetLabStats();winner=burst=null;shots=[];sparks=[];
  countdown=mode==='training'?0:1.65;goFlash=0;
  zoom=stage===1?.62:.56;camX=320;camY=stage===1?265:255;cameraTime=0;
  if(typeof prewarmMatchSkins==='function')prewarmMatchSkins();
@@ -26,7 +26,7 @@ function startFight(){
 }
 function brain(f,b,dt){
  if(!b)return;
- const lvl=party()?rules.cpuLevel:1;
+ const lvl=(party()||online())?rules.cpuLevel:1;
  const dx=b.x-f.x,d=Math.abs(dx),toward=Math.sign(dx);
  f.down=false;
  if(stage!==1&&(f.x<decks[0][0]+22||f.x>decks[0][1]-22)){
@@ -95,8 +95,8 @@ function updateFighter(f,b,dt){
  if(f.glass>0){f.glass=Math.max(0,f.glass-dt);if(!f.glass){f.wear=0;sound('clink')}}
  if(f.p.id===5&&f.move?.name==='rescue'&&Math.random()<.44)spray(f.x,f.y-8,3,[gold,orange,paper]);
  if(f.carrying)f.load=Math.min(1,f.load+dt/1.65);
- const cpu=cpuSlot(f.i),r=remote(f);
- const key=n=>r?(n===6&&net.remote.guard):!cpu&&keys.has(controls[n]);
+ const cpu=cpuSlot(f.i),r=remote(f),rem=r?remoteOf(f):null;
+ const key=n=>r?(n===6&&rem.guard):!cpu&&keys.has(controls[n]);
  const hadCrutchCd=f.crutchCd>0,hadPharma=f.pharma>0;
  for(const k of ['stain','stun','hit','chain','comboTime','block','flair','blessing','buff','display','rush','slow','inv','drop','dodge','panicCd','meteorCd','crutchCd','pharma','pharmaCd','ledgeCd','shieldStun','jumpHold'])f[k]=Math.max(0,f[k]-dt);
  if(f.p.id===3&&hadCrutchCd&&!f.crutchCd&&!f.crutch){
@@ -108,7 +108,7 @@ function updateFighter(f,b,dt){
  if(!f.comboTime)f.combo=0;
  if(f.climb){advanceClimb(f,dt);return}
  if(f.ledge){
- const axisL=cpu?f.axis:r?(net.remote.a?.axis||0):Number(key(1))-Number(key(0)),downL=cpu?f.down:r?net.remote.down:key(3);
+ const axisL=cpu?f.axis:r?(rem.a?.axis||0):Number(key(1))-Number(key(0)),downL=cpu?f.down:r?rem.down:key(3);
  updateLedge(f,b,dt,cpu,axisL,downL);return
  }
  if(f.move&&(f.move.time+=dt)>=f.move.duration)f.move=null;
@@ -133,9 +133,9 @@ function updateFighter(f,b,dt){
  }
  const gp=!cpu&&!r&&typeof padInput==='function'?padInput(f.i):null;
  const useKb=!cpu&&!r&&f.i===mine()&&!(gp&&gp.active);
- const axis=Number(cpu?f.axis:r?(net.remote.a?.axis||0):gp?.active?gp.axis:useKb?Number(key(1))-Number(key(0)):0)||0;
- const down=!!(cpu?f.down:r?net.remote.down:gp?.active?gp.down:useKb?key(3):false);
- const jumpHeldNow=!!(cpu?f.vy<-200:r?net.remote.jumpHeld:gp?.active?gp.jumpHeld:useKb?keys.has('Space'):false);
+ const axis=Number(cpu?f.axis:r?(rem.a?.axis||0):gp?.active?gp.axis:useKb?Number(key(1))-Number(key(0)):0)||0;
+ const down=!!(cpu?f.down:r?rem.down:gp?.active?gp.down:useKb?key(3):false);
+ const jumpHeldNow=!!(cpu?f.vy<-200:r?rem.jumpHeld:gp?.active?gp.jumpHeld:useKb?keys.has('Space'):false);
  f.queue=f.queue.filter(q=>q.until>elapsed);
  if(f.move?.name==='slide')albaCancel(f,cpu);
  if(f.move?.dunkLink)tryAlbaDunk(f,cpu);
@@ -143,7 +143,7 @@ function updateFighter(f,b,dt){
  if(f.move?.name==='instaStone')belenStoneCancel(f,cpu);
  if(f.move?.name==='rescue')updateRescue(f,b,axis,down,dt);
  const ready=!f.stun&&!f.move&&!f.pharma&&!f.lag&&!f.shieldStun;
- const defend=r?net.remote.guard:gp?.active?gp.guard:useKb?key(6):false;
+ const defend=r?rem.guard:gp?.active?gp.guard:useKb?key(6):false;
  if(defend&&!f.defended)f.techUntil=elapsed+.145;
  f.defended=defend;
  steerLaunch(f,axis,down);
@@ -151,7 +151,7 @@ function updateFighter(f,b,dt){
  f.shield=Math.min(100,f.shield+dt*(f.guard?-26:17));
  if(f.shield<=0){f.guard=false;f.shieldStun=0;f.stun=1;f.shield=40;notice(f,'SIN ESCUDO',1)}
  if((ready||f.move?.skill!=null&&f.move.name!=='instaStone')&&down&&!f.stun&&f.ground&&f.ground!==decks[0]&&!f.guard){f.drop=.15;f.ground=null;f.vy=160}
- const curCharge=Number(r?net.remote.charging:gp?.active?gp.charging:useKb?chargeLevel():0)||0;
+ const curCharge=Number(r?rem.charging:gp?.active?gp.charging:useKb?chargeLevel():0)||0;
  f.duck=!!(ready&&f.ground&&down&&!f.guard&&(cpu||!curCharge));
  if(ready&&!f.cpuCharge&&f.queue.length&&(!f.guard||[13,14,2].includes(f.queue[0].n))){
  const q=f.queue.shift(),n=q.n;
@@ -202,16 +202,16 @@ function updateFighter(f,b,dt){
  if(!f.ground&&!f.stun&&f.jumpHold>0&&!f.shortHopDone&&f.vy<-200&&!jumpHeldNow){
   f.vy*=.68;f.shortHopDone=true
  }
- if(f.move?.name==='spring')springMotion(f,axis,cpu?f.move.time<.56:r?net.remote.spring:gp?.active?gp.spring:springHeld());
+ if(f.move?.name==='spring')springMotion(f,axis,cpu?f.move.time<.56:r?rem.spring:gp?.active?gp.spring:springHeld());
  if(f.p.id===11&&f.move?.row!=null)flockFlight(f,f.move);
  if(f.p.id===9&&f.move?.row===3&&!f.move.bounced)f.vy=f.move.time<plushWindup?-45:970;
  if(f.move?.skill!=null)skillMotion(f,b);
  const spinning=f.move?.spinning;
  const sumFloat=f.move?.name==='sumPunch'&&f.move.airborne&&!f.move.stage;
  const bite=f.move?.name==='bite'?f.move:null;
- if(bite)nalaBite(f,bite,cpu?bite.time<.52:r?net.remote.bite:gp?.active?gp.bite:biteHeld());
+ if(bite)nalaBite(f,bite,cpu?bite.time<.52:r?rem.bite:gp?.active?gp.bite:biteHeld());
  if(spinning){
-  const lift=cpu?!!(b&&b.y<f.y-20):r?!!net.remote.lift:gp?.active?gp.lift:flightHeld();
+  const lift=cpu?!!(b&&b.y<f.y-20):r?!!rem.lift:gp?.active?gp.lift:flightHeld();
   const max=f.move.name==='feast'?285:230;
   f.vy=down?230:lift?-max:-92;
   if(f.vy<0)f.ground=null;
@@ -239,7 +239,7 @@ function updateFighter(f,b,dt){
  else if(sumFloat)f.vy=down?360:Math.min(42,f.vy+1500*dt);
  else if(bite?.flying)f.vy=0;
  else if(!spinning)f.vy+=1040*dt;
- const wantGlide=f.p.id===3&&!f.stun&&!f.move&&f.vy>0&&f.glideReady&&(r?net.remote.glide:gp?.active?gp.glide:!cpu?glideHeld():f.y>150);
+ const wantGlide=f.p.id===3&&!f.stun&&!f.move&&f.vy>0&&f.glideReady&&(r?rem.glide:gp?.active?gp.glide:!cpu?glideHeld():f.y>150);
  f.gliding=wantGlide;
  if(f.move?.name==='spring'&&!f.move.fired&&!down)f.vy=Math.min(f.vy,245);
  else if(wantGlide)f.vy=Math.min(f.vy,68);
@@ -372,7 +372,7 @@ function impact(f,b,m,dir,hitY){
  if(!block&&plushTryAbsorb(f,b,m,dir,damage))return;
  if(block){b.shield-=damage*1.6;b.shieldStun=Math.min(.26,.075+damage*.0055);b.vx=dir*132}
  else{
- if(!b.i)held=null;
+ if(b.i===mine())held=null;
  if(b.carrying)throwCabinet(b,true);
  if(bottle)rumHit(f,b);
  recordStale(f,m.name);
@@ -476,16 +476,16 @@ function tick(dt){
  advanceShots(dt);advancePlates(dt);advanceWood(dt,previous);
  for(const f of active){
  if(outside(f)){
- if(!f.i)held=null;
+ if(f.i===mine())held=null;
  if(f.lastHitBy!=null&&players[f.lastHitBy]?.stats)players[f.lastHitBy].stats.kos++;
  if(mode!=='training')f.lives--;
  burst={at:elapsed,i:f.i,px:320+(f.x-camX)*zoom,py:camY+(f.y-366)*zoom,edge:f.exit||'down',final:false};
  sound('blast');sound('slam');shake=6;
  shots=shots.filter(s=>s.owner!==f);
  if(!f.lives){
-  if(!party()){burst.final=true;return}
+  if(players.length<=2){burst.final=true;return}
   f.move=null;f.carrying=false;f.cameraMode=false;f.ledge=null;f.climb=null;f.queue=[];
-  if(!f.i)syncPad();
+  if(f.i===mine())syncPad();
   continue
  }
  const next=makePlayer(f.i,f.lives,f.stats);
@@ -605,7 +605,7 @@ function arena(t){
   plaque(320,126,countdown>0?84:180,46,ink,col);
   label(txt,320,136,4,col,'center',1)
  }
- if(party()&&(rules.watch||players.length>2||rules.lives!==3))return partyHud(t);
+ if((party()||online())&&(rules.watch||players.length>2||rules.lives!==3||teams()))return partyHud(t);
  for(const f of players){
  const col=f.i?blue:gold,x=f.i?457:8;
  plaque(x+87,7,172,42,ink);

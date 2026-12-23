@@ -5,7 +5,8 @@ const { randomBytes } = require('node:crypto');
 // For multi-region / cold-start persistence on Vercel, connect free Upstash Redis
 // (UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN).
 const memRooms = new Map();
-const TTL_SEC = 600;
+const TTL_SEC = 1800;
+const STALE_PENDING_MS = 90000;
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 function redisConfig() {
@@ -33,7 +34,7 @@ async function redisCmd(cmd) {
 function purgeExpired() {
   const now = Date.now();
   for (const [k, v] of memRooms) {
-    if (now - v.createdAt > TTL_SEC * 1000) memRooms.delete(k);
+    if (now - (v.updatedAt || v.createdAt) > TTL_SEC * 1000) memRooms.delete(k);
   }
 }
 
@@ -47,6 +48,7 @@ async function getRoom(code) {
 }
 
 async function setRoom(code, room) {
+  room.updatedAt = Date.now();
   if (redisConfig()) {
     await redisCmd(['SET', `fc:room:${code}`, JSON.stringify(room), 'EX', String(TTL_SEC)]);
     return;
@@ -60,6 +62,10 @@ function makeCode() {
   let out = '';
   for (let i = 0; i < 4; i++) out += CODE_CHARS[bytes[i] % CODE_CHARS.length];
   return out;
+}
+
+function makeToken() {
+  return randomBytes(8).toString('hex');
 }
 
 function validSdp(v, expectedType) {
@@ -79,9 +85,16 @@ async function readBody(req) {
   let raw = '';
   for await (const chunk of req) {
     raw += chunk;
-    if (raw.length > 36000) throw new Error('Payload too large');
+    if (raw.length > 48000) throw new Error('Payload too large');
   }
   return raw ? JSON.parse(raw) : {};
+}
+
+function ensureSlots(room) {
+  if (!room.slots || typeof room.slots !== 'object') {
+    room.slots = { 1: null, 2: null, 3: null };
+  }
+  return room.slots;
 }
 
 module.exports = async function handler(req, res) {
@@ -101,8 +114,43 @@ module.exports = async function handler(req, res) {
         res.statusCode = 404;
         return res.end(JSON.stringify({ error: 'Sala no encontrada o expirada' }));
       }
+      const slots = ensureSlots(room);
+      const slotParam = url.searchParams.get('slot');
+      const tokenParam = url.searchParams.get('token');
+
+      // Guest polling for their specific slot answer
+      if (slotParam) {
+        const s = Number(slotParam);
+        if (![1, 2, 3].includes(s)) {
+          res.statusCode = 400;
+          return res.end(JSON.stringify({ error: 'Plaza invalida' }));
+        }
+        const entry = slots[s];
+        if (!entry || (tokenParam && entry.token !== tokenParam)) {
+          res.statusCode = 404;
+          return res.end(JSON.stringify({ error: 'Plaza liberada' }));
+        }
+        res.statusCode = 200;
+        return res.end(JSON.stringify({ code, slot: s, answer: entry.answer || null }));
+      }
+
+      // Host polling for pending guest offers across slots 1..3
+      const out = {};
+      for (const s of [1, 2, 3]) {
+        const e = slots[s];
+        if (e) {
+          out[s] = {
+            token: e.token,
+            offer: e.answer ? null : e.offer,
+            hasAnswer: !!e.answer,
+            at: e.at,
+          };
+        } else {
+          out[s] = null;
+        }
+      }
       res.statusCode = 200;
-      return res.end(JSON.stringify({ code, offer: room.offer, answer: room.answer || null }));
+      return res.end(JSON.stringify({ code, slots: out }));
     }
 
     if (req.method === 'POST') {
@@ -110,20 +158,21 @@ module.exports = async function handler(req, res) {
       const action = body?.action;
 
       if (action === 'create') {
-        if (!validSdp(body.offer, 'offer')) {
-          res.statusCode = 400;
-          return res.end(JSON.stringify({ error: 'Oferta WebRTC invalida' }));
-        }
         let code = makeCode();
-        for (let tries = 0; tries < 5 && (await getRoom(code)); tries++) code = makeCode();
-        await setRoom(code, { offer: body.offer, answer: null, createdAt: Date.now() });
+        for (let tries = 0; tries < 6 && (await getRoom(code)); tries++) code = makeCode();
+        const hostToken = makeToken();
+        await setRoom(code, {
+          hostToken,
+          slots: { 1: null, 2: null, 3: null },
+          createdAt: Date.now(),
+        });
         res.statusCode = 200;
-        return res.end(JSON.stringify({ code, storage: redisConfig() ? 'redis' : 'memory' }));
+        return res.end(JSON.stringify({ code, hostToken, storage: redisConfig() ? 'redis' : 'memory' }));
       }
 
-      if (action === 'join') {
+      if (action === 'offer') {
         const code = String(body.code || '').trim().toUpperCase();
-        if (!/^[A-Z0-9]{4}$/.test(code) || !validSdp(body.answer, 'answer')) {
+        if (!/^[A-Z0-9]{4}$/.test(code) || !validSdp(body.offer, 'offer')) {
           res.statusCode = 400;
           return res.end(JSON.stringify({ error: 'Datos de union invalidos' }));
         }
@@ -132,14 +181,79 @@ module.exports = async function handler(req, res) {
           res.statusCode = 404;
           return res.end(JSON.stringify({ error: 'Sala no encontrada o expirada' }));
         }
-        if (room.answer) {
-          res.statusCode = 409;
-          return res.end(JSON.stringify({ error: 'Sala llena' }));
+        const slots = ensureSlots(room);
+        const now = Date.now();
+        let chosen = 0;
+        for (const s of [1, 2, 3]) {
+          const e = slots[s];
+          if (!e || (!e.answer && now - e.at > STALE_PENDING_MS)) {
+            chosen = s;
+            break;
+          }
         }
-        room.answer = body.answer;
+        if (!chosen) {
+          res.statusCode = 409;
+          return res.end(JSON.stringify({ error: 'Sala llena (4/4)' }));
+        }
+        const token = makeToken();
+        slots[chosen] = { token, offer: body.offer, answer: null, at: now };
         await setRoom(code, room);
         res.statusCode = 200;
-        return res.end(JSON.stringify({ ok: true, code }));
+        return res.end(JSON.stringify({ code, slot: chosen, token }));
+      }
+
+      if (action === 'answer') {
+        const code = String(body.code || '').trim().toUpperCase();
+        const s = Number(body.slot);
+        if (!/^[A-Z0-9]{4}$/.test(code) || ![1, 2, 3].includes(s) || !validSdp(body.answer, 'answer')) {
+          res.statusCode = 400;
+          return res.end(JSON.stringify({ error: 'Respuesta WebRTC invalida' }));
+        }
+        const room = await getRoom(code);
+        if (!room) {
+          res.statusCode = 404;
+          return res.end(JSON.stringify({ error: 'Sala no encontrada' }));
+        }
+        if (room.hostToken && body.hostToken !== room.hostToken) {
+          res.statusCode = 403;
+          return res.end(JSON.stringify({ error: 'Solo el anfitrion puede responder' }));
+        }
+        const slots = ensureSlots(room);
+        const e = slots[s];
+        if (!e || (body.token && e.token !== body.token)) {
+          res.statusCode = 404;
+          return res.end(JSON.stringify({ error: 'Solicitud expirada' }));
+        }
+        e.answer = body.answer;
+        e.at = Date.now();
+        await setRoom(code, room);
+        res.statusCode = 200;
+        return res.end(JSON.stringify({ ok: true, code, slot: s }));
+      }
+
+      if (action === 'free') {
+        const code = String(body.code || '').trim().toUpperCase();
+        const s = Number(body.slot);
+        if (!/^[A-Z0-9]{4}$/.test(code) || ![1, 2, 3].includes(s)) {
+          res.statusCode = 400;
+          return res.end(JSON.stringify({ error: 'Parametros invalidos' }));
+        }
+        const room = await getRoom(code);
+        if (!room) {
+          res.statusCode = 200;
+          return res.end(JSON.stringify({ ok: true }));
+        }
+        if (room.hostToken && body.hostToken !== room.hostToken) {
+          res.statusCode = 403;
+          return res.end(JSON.stringify({ error: 'No autorizado' }));
+        }
+        const slots = ensureSlots(room);
+        if (!body.token || slots[s]?.token === body.token) {
+          slots[s] = null;
+          await setRoom(code, room);
+        }
+        res.statusCode = 200;
+        return res.end(JSON.stringify({ ok: true }));
       }
 
       res.statusCode = 400;

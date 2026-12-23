@@ -108,7 +108,7 @@ function startAir(f,a){
    knockback:[.78,.68,1.08,1][row],
    style:row===0?'rise':row===3?'dive':'normal'};
   if(row===1)f.vx+=f.face*130;
-  if(row===3&&(remote(f)?net.remote.down:!cpuSlot(f.i)&&keys.has('KeyS')))f.vy=Math.max(f.vy,295);
+  if(row===3&&(remote(f)?remoteOf(f).down:!cpuSlot(f.i)&&keys.has('KeyS')))f.vy=Math.max(f.vy,295);
   f.chain=0;sound(row===2?'whizz':'swing');return
  }
  if(f.p.id===5){

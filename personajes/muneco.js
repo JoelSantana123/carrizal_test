@@ -88,7 +88,7 @@ function plushCast(f,m,a){
  m.stage++;
  const d=f.face,base={owner:f,x:f.x+d*44,y:f.y-72,dir:d,time:0};
  if(m.name==='cage'){
-  const ax=remote(f)?(net.remote.a?.axis||0):cpuSlot(f.i)?f.axis:Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
+  const ax=remote(f)?(remoteOf(f).a?.axis||0):cpuSlot(f.i)?f.axis:Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
   const low=ax!==0;
   shots.push({...base,name:'cage',bounces:0,vx:d*(low?285:345),vy:low?-245:-485});sound('jaula');return
  }

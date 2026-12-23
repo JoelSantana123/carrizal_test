@@ -35,14 +35,14 @@ function sound(id){
  v.gain.value=.055;v.gain.exponentialRampToValueAtTime(.0001,t+len);a.connect(v);v.connect(audio.destination);a.start();a.stop(t+len)
  }catch{}
 }
-const main=['Combate','Entrenamiento','Galería','Ajustes','Online 1 vs 1','Salir'];
+const main=['Combate','Entrenamiento','Galería','Ajustes','Online (2-4P)','Salir'];
 function list(){
  switch(page){
  case 'room':return roomOptions();
  case 'waiting':return ['Cambiar luchador'];
  case 'home':return main;
  case 'pause':return mode==='training'?labList():online()?['Continuar','Cambiar luchador','Controles','Salir de la sala']:['Continuar','Reiniciar','Controles','Menú principal'];
- case 'ko':return ['Revancha',party()?'Cambiar combate':'Cambiar luchador','Menú principal'];
+ case 'ko':return online()?['Revancha','Cambiar luchador','Salir de la sala']:['Revancha',party()?'Cambiar combate':'Cambiar luchador','Menú principal'];
  case 'settings':return ['Sonido '+(enabled?'ON':'OFF'),'Vibración '+(vibeOn?'ON':'OFF'),'Controles','Configurar mando','Pantalla completa','Música '+musicLevel*25+'%','Volver'];
  case 'padconfig':return typeof padConfigRows==='function'?padConfigRows():[];
  case 'stage':return stageNames;
@@ -149,7 +149,7 @@ window.addEventListener('keydown',e=>{
  if(['Space','Enter','NumpadEnter','KeyF'].includes(k))accept()
 });
 window.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='KeyG'&&held?.keyboard)releaseAttack()});
-window.addEventListener('blur',()=>{keys.clear();if(page==='fight'){if(online())onlineAction(0);else change('pause')}});
+window.addEventListener('blur',()=>{keys.clear();if(page==='fight'){if(online()){if(players.length<=2)onlineAction(0)}else change('pause')}});
 function target(e){
  let b=screenGame.getBoundingClientRect(),x=(e.clientX-b.left)*640/b.width,y=(e.clientY-b.top)*360/b.height;
  return targets.find(a=>x>=a.x&&x<a.x+a.w&&y>=a.y&&y<a.y+a.h)
@@ -286,8 +286,8 @@ function galleryScreen(t){
 }
 function versus(t){
  if(stage===1)streetView(t);else if(stage===2)vargasView(t);else if(stage===3)stadiumView(t);else if(stage===4)rooftopView(t);else backdrop(t);rect(ctx,0,0,640,336,'#10102a66');
- banner(stageNames[stage],16);plaque(320,63,246,21,ink);label(party()?formats[rules.format][0]+' / '+rules.lives+' VIDAS':stage===1?'KO POR LOS LADOS O POR ARRIBA':tactile?'SALTO X2 / ESPECIAL ↑ RESCATE':'ESPACIO X2 / MAYÚS + CLIC ↑ RESCATE',320,70,1,paper);
- if(party())lineup(t);else{
+ banner(stageNames[stage],16);plaque(320,63,246,21,ink);label((party()||online()&&(choices.length>2||teams()))?formats[rules.format][0]+' / '+rules.lives+' VIDAS':stage===1?'KO POR LOS LADOS O POR ARRIBA':tactile?'SALTO X2 / ESPECIAL ↑ RESCATE':'ESPACIO X2 / MAYÚS + CLIC ↑ RESCATE',320,70,1,paper);
+ if(party()||choices.length>2||teams())lineup(t);else{
  choices.forEach((n,i)=>{
  let x=i?489:151;
  fighter(roster[n],x,262,3,i?-1:1,'idle',0,t+i,false,false,null,choiceSkins[i]||0);
@@ -343,10 +343,10 @@ function render(t){
  case 'padconfig':drawPadConfig(t);break;
  case 'fight':arena(elapsed);break;
  case 'ko':case 'pause':
- if(page==='ko'&&party())return partyResult(t);
+ if(page==='ko'&&(party()||players.length>2||teams()))return partyResult(t);
  if(page==='ko')backdrop(t);else arena(elapsed);rect(ctx,0,0,640,336,'#070d24ad');
  if(page==='pause'&&mode==='training'){banner('ENTRENAMIENTO',10);buttons(47,310,29);footer('ENTER CAMBIAR   /   ESC CONTINUAR');break}
- banner(page==='pause'?'PAUSA':'KO! GANA '+winner.p.name+(winner.i&&mode==='cpu'?' CPU':' J'+(winner.i+1)),65);
+ banner(page==='pause'?'PAUSA':!winner?'EMPATE':'KO! GANA '+winner.p.name+(winner.i&&mode==='cpu'?' CPU':' J'+(winner.i+1)),65);
  if(page==='ko'){
  players.forEach(f=>{
  const won=f===winner,x=f.i?522:118;

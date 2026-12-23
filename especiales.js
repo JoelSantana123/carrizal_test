@@ -32,7 +32,7 @@ function cast(f,i){
   carmenFirePharma(f,tx,ty);return
  }
  if(i===1){
-  const ax=remote(f)?(net.remote.a?.axis||0):cpuSlot(f.i)?f.axis:Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
+  const ax=remote(f)?(remoteOf(f).a?.axis||0):cpuSlot(f.i)?f.axis:Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
   startRescue(f,ax);return
  }
  if(f.p.id===9&&i===3&&f.plushReady){
