@@ -29,7 +29,7 @@ function menuSound(x,y){
 function titleMenu(t){
  menuPanel(0,0,640,360,'#213365','#090e27');
  const cycle=Math.floor(age/8)%5;
- const trio=[[0,10,9],[7,2,8],[1,11,4],[5,3,6],[12,13,0]][cycle];
+ const trio=[[0,10,9],[7,2,8],[1,11,4],[5,3,6],moyaUnlocked?[12,13,0]:[12,0,1]][cycle];
  for(let i=0;i<3;i++){
   const id=trio[i],x=311+i*112;
   ctx.save();
@@ -101,11 +101,17 @@ function matchRule(i,step=1){
 function editSlot(i){
  picking=i;locked[i]=false;cursor=choices[i];previewSkins[cursor]=choiceSkins[i];syncPad();sound('nav')
 }
-function pickLocal(n){
+function pickLocal(n,fromUser=true){
+ const nVis=selectableCount();
+ const random=n===nVis;
+ if(random&&fromUser&&triggerRandomSecret()){
+  if(locked.every(Boolean))locked[picking]=false;
+  cursor=13;
+  syncPad();return
+ }
  if(locked.every(Boolean))locked[picking]=false;
- const random=n===roster.length;
- const pool=roster.filter(p=>!choices.some((id,i)=>locked[i]&&id===p.id));
- const id=random?pool[Math.floor(Math.random()*pool.length)].id:n;
+ const pool=roster.slice(0,selectableCount()).filter(p=>!choices.some((id,i)=>locked[i]&&id===p.id));
+ const id=random?pool[Math.floor(Math.random()*pool.length)].id:Math.min(selectableCount()-1,n);
  choices[picking]=id;
  choiceSkins[picking]=random?autoDistinctSkin(id,Math.floor(Math.random()*skinCount(id)),picking):clampSkin(id,previewSkins[id]);
  locked[picking]=true;
@@ -115,8 +121,8 @@ function pickLocal(n){
  syncPad()
 }
 function quickFight(){
- if(!locked.some(Boolean)&&!(party()&&rules.watch))pickLocal(cursor);
- while(!locked.every(Boolean))pickLocal(roster.length);
+ if(!locked.some(Boolean)&&!(party()&&rules.watch))pickLocal(cursor,false);
+ while(!locked.every(Boolean))pickLocal(selectableCount(),false);
  sound('ok');startFight()
 }
 function localSelect(){return page==='select'&&!online()}
@@ -124,23 +130,23 @@ function selectorKey(k){
  if(!localSelect())return false;
  const idx=['KeyM','KeyP','KeyV','KeyB','KeyI'].indexOf(k);
  if(idx>=0)matchRule(idx);
- else if(k==='KeyR'){sound('ok');pickLocal(roster.length)}
+ else if(k==='KeyR'){sound('ok');pickLocal(selectableCount(),true)}
  else if(k==='Space'||locked.every(Boolean)&&['Enter','NumpadEnter','KeyF'].includes(k))quickFight();
  else if(k==='Tab')editSlot((picking+1)%choices.length);
  else return false;
  return true
 }
 function moveSelectCursor(dx,dy){
- const cols=Math.ceil(roster.length/2),total=roster.length+1;
+ const nVis=selectableCount(),cols=Math.ceil(nVis/2),total=nVis+1;
  if(dx){
   cursor=(cursor+dx+total)%total;
  }else if(dy){
-  if(cursor===roster.length)cursor=dy>0?cols:0;
+  if(cursor===nVis)cursor=dy>0?cols:0;
   else{
    const row=Math.floor(cursor/cols),col=cursor%cols;
    const nextRow=(row+dy+2)%2;
    const cand=nextRow*cols+col;
-   cursor=cand<roster.length?cand:roster.length-1;
+   cursor=cand<nVis?cand:nVis-1;
   }
  }
  sound('nav')
@@ -160,7 +166,7 @@ function battleSelect(t){
  const netPlay=online(),active=netPlay?mine():picking,ready=!netPlay&&locked.every(Boolean);
  const colors=[menuGold,menuBlue,'#ff8ed4','#9aff94'];
  const color=i=>(party()||netPlay)?tint(i):colors[i];
- const who=cursor<roster.length?roster[cursor]:null;
+ const nVis=selectableCount(),who=cursor<nVis?roster[cursor]:null;
  const count=choices.length;
  menuPanel(0,0,640,360,'#213367','#090e23');
  menuShape('#101833',0,0,640,0,640,44,0,44);
@@ -187,9 +193,9 @@ function battleSelect(t){
   rule(450,178,'B / ESCENARIO',stageNames[stage],3);
   ctx.drawImage(mapThumbs[stage],564,7,48,29)
  }
- const cols=Math.ceil(roster.length/2),cw=564/cols;
+ const cols=Math.ceil(nVis/2),cw=564/cols;
  const card=i=>{
-  const selected=cursor===i,c=color(active),az=i===roster.length;
+  const selected=cursor===i,c=color(active),az=i===nVis;
   const x=12+(az?564:i%cols*cw),y=51+(az?0:Math.floor(i/cols)*73),w=az?52:cw-3,h=az?143:70;
   const border=selected?c:ink;
   rect(ctx,x-2,y-2,w+4,h+4,border);
@@ -211,7 +217,7 @@ function battleSelect(t){
   menuText(az?'Azar':roster[i].short||roster[i].name,x+w/2,y+h-7,12,selected?ink:paper,'center',w-6);
   ctx.restore();targets.push({x,y,w,h,n:i})
  };
- for(let i=0;i<=roster.length;i++)if(i!==cursor)card(i);
+ for(let i=0;i<=nVis;i++)if(i!==cursor)card(i);
  card(cursor);
  const panelW=620/count;
  for(let i=0;i<count;i++){
@@ -237,8 +243,12 @@ function battleSelect(t){
   ctx.restore();
   if(!netPlay)menuAction(x,202,w,99,()=>editSlot(i));
   else if(isBot&&!net.side)menuAction(x,202,w,99,()=>{
-   choices[i]=(choices[i]+1)%roster.length;choiceSkins[i]=0;sound('nav');broadcastLobby({page:'select'})
+   choices[i]=(choices[i]+1)%selectableCount();choiceSkins[i]=0;sound('nav');broadcastLobby({page:'select'})
   })
+ }
+ if(now-moyaUnlockAt<2.8){
+  plaque(320,108,332,36,ink,menuGold);
+  label('LUCHADOR SECRETO DESBLOQUEADO: MOYA!',320,121,1,menuGold,'center',1)
  }
  if(who&&!ready)drawSkinBar(who,82,308,color(active));
  else if(!ready)menuText('Sorpresa',82,319,14,menuGold,'center');

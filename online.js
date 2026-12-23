@@ -148,7 +148,8 @@ function syncFormatToHumans(){
   rules.format=need>=4?2:1; // auto-bump to 1v1v1 (3P) or FFA 4 (4P)
  }
  const count=groups().length;
- while(choices.length<count)choices.push(choices.length%roster.length);
+ const nVis=selectableCount();
+ while(choices.length<count)choices.push(choices.length%nVis);
  if(choices.length>count)choices=choices.slice(0,count);
  while(choiceSkins.length<count)choiceSkins.push(0);
  if(choiceSkins.length>count)choiceSkins=choiceSkins.slice(0,count);
@@ -551,10 +552,11 @@ function netChoose(){
  net.picked=Array.from({length:count},(_,i)=>!net.humans[i]);
  net.votes=Array.from({length:count},(_,i)=>!net.humans[i]);
  // Ensure default distinct picks for all slots (including CPUs!)
- const used=new Set();
+ const used=new Set(),nVis=selectableCount();
  choices=Array.from({length:count},(_,i)=>{
-  let id=choices[i]??(i%roster.length);
-  while(used.has(id))id=(id+1)%roster.length;
+  let id=choices[i]??(i%nVis);
+  if(id>=nVis&&!moyaUnlocked)id=i%nVis;
+  while(used.has(id))id=(id+1)%nVis;
   used.add(id);return id
  });
  choiceSkins=Array.from({length:count},(_,i)=>clampSkin(choices[i],choiceSkins[i]||0));
@@ -605,9 +607,16 @@ function pauseOnline(on){
 
 function onlineAction(n){
  if(page==='select'){
+  const nVis=selectableCount();
+  const isRand=n===nVis;
+  if(isRand&&triggerRandomSecret()){
+   net.picked[mine()]=false;
+   if(net.side)netSend({k:'unpick'});else broadcastLobby({page:'select'});
+   cursor=13;return
+  }
   if(net.picked[mine()]){sound('nav');return}
-  const id=n===roster.length?Math.floor(Math.random()*roster.length):n;
-  const skin=n===roster.length?Math.floor(Math.random()*skinCount(id)):(previewSkins[id]||0);
+  const id=isRand?Math.floor(Math.random()*selectableCount()):Math.min(selectableCount()-1,n);
+  const skin=isRand?Math.floor(Math.random()*skinCount(id)):(previewSkins[id]||0);
   if(net.side){
    choices[mine()]=id;choiceSkins[mine()]=skin;net.picked[mine()]=true;
    netSend({k:'pick',id,skin});sound('ok')

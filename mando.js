@@ -376,7 +376,7 @@ function pollGamepads(dt) {
         }
         if (just(0) || just(9)) accept();
         if (just(1)) back();
-        if ((page === 'select' || page === 'gallery') && cursor < roster.length) {
+        if ((page === 'select' || page === 'gallery') && cursor < selectableCount()) {
           if (just(4)) stepPreviewSkin(cursor, -1);
           if (just(5)) stepPreviewSkin(cursor, 1);
         }
