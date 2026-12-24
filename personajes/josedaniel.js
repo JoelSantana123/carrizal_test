@@ -17,7 +17,8 @@ const joseDaniel={
 const jdSheets=[
  'personajes/jdbase.png',
  'personajes/jdextras.png',
- 'personajes/jdanims.png'
+ 'personajes/jdanims.png',
+ 'personajes/jdcombat.png'
 ].map(src=>{const i=new Image();i.src=src;return i});
 
 // Exact measured cells on 1024x1024 transparent atlases
@@ -32,6 +33,9 @@ const jdExtrasCells=[
 ];
 const jdAnimsCells=[
  [146,46,212,437,248],[609,51,315,437,763],[54,569,427,429,219],[634,542,272,446,759]
+];
+const jdCombatCells=[
+ [125,36,254,460,258],[550,44,430,452,767],[108,549,270,389,265],[646,542,239,464,753]
 ];
 
 function jdHidden(f){
@@ -117,28 +121,31 @@ function jdSprite(x,y,scale,dir,pose,a,t,flash,f){
   break
  }
  case 'walk':{
+  // True 4-frame alternating left/right leg walk cycle!
   const ph=((a||0)%1+1)%1;
   const wStep=Math.floor(ph*4)%4;
-  cellIdx=[1,0,1,2][wStep];
+  if(wStep===2){sheetIdx=3;cellIdx=3;scaleMul=.99}
+  else{sheetIdx=0;cellIdx=[1,0,1,0][wStep]}
   const stride=Math.sin(ph*Math.PI*2);
   dy=-Math.abs(stride)*4.5;
-  shearX=.05+.045*stride;
-  syScale=1+.025*Math.abs(stride);
-  sxScale=1-.015*Math.abs(stride);
+  shearX=.045+.04*stride;
+  syScale=1+.024*Math.abs(stride);
+  sxScale=1-.014*Math.abs(stride);
   break
  }
  case 'run':{
-  // Smooth 4-phase sprint alternating jdbase & jdanims opposite stride!
+  // True 4-frame alternating full sprint cycle across jdbase, jdanims & jdcombat!
   const ph=((a||0)%1+1)%1;
   const wStep=Math.floor(ph*4)%4;
   if(wStep===1){sheetIdx=2;cellIdx=1;scaleMul=1.01}
-  else{sheetIdx=0;cellIdx=[2,2,1,2][wStep]}
+  else if(wStep===2){sheetIdx=3;cellIdx=3;scaleMul=1.00}
+  else{sheetIdx=0;cellIdx=wStep===0?2:1}
   const stride=Math.sin(ph*Math.PI*2);
   dy=-Math.abs(stride)*8.5-1.5;
-  shearX=.11+.055*stride;
-  tilt=.035*stride;
-  syScale=1+.035*Math.abs(stride);
-  sxScale=1-.02*Math.abs(stride);
+  shearX=.12+.055*stride;
+  tilt=.038*stride;
+  syScale=1+.038*Math.abs(stride);
+  sxScale=1-.022*Math.abs(stride);
   break
  }
  case 'brake':
@@ -154,65 +161,81 @@ function jdSprite(x,y,scale,dir,pose,a,t,flash,f){
  }
  case 'evade':{
   const p=Math.sin(Math.PI*saturate(a));
-  cellIdx=3;tilt=.22*p;shearX=.16*p;dx=8*p;ghostTrail=p>.35;break
+  if(a>.25&&a<.75){sheetIdx=3;cellIdx=2;scaleMul=.90}else{cellIdx=3}
+  tilt=.22*p;shearX=.16*p;dx=8*p;ghostTrail=p>.35;break
  }
  case 'jab':{
-  // 3-phase punch: coil -> snap jab + fist swoosh -> follow-through
-  if(a<.16){cellIdx=3;dx=-5*(a/.16);syScale=.95;sxScale=1.04;shearX=-.07}
-  else if(a<.76){
-   const u=(a-.16)/.60,p=Math.sin(Math.PI*u);
-   cellIdx=4;dx=12*p+3;sxScale=1+.07*p;syScale=1-.03*p;shearX=.08*p;
-   if(u<.65)kickArc={kind:'jab',u:u/.65,fade:1-u*.8}
+  // 5-frame punch: crouch coil -> chamber -> full punch snap -> open follow-through -> idle
+  if(a<.12){cellIdx=3;dx=-5*(a/.12);syScale=.95;sxScale=1.04;shearX=-.07}
+  else if(a<.22){sheetIdx=3;cellIdx=0;scaleMul=.99;dx=-2;syScale=.97;shearX=-.04}
+  else if(a<.64){
+   const u=(a-.22)/.42,p=Math.sin(Math.PI*u);
+   cellIdx=4;dx=14*p+4;sxScale=1+.08*p;syScale=1-.03*p;shearX=.09*p;
+   if(u<.75)kickArc={kind:'jab',u:u/.75,fade:1-u*.75}
+  }else if(a<.84){
+   const r=(a-.64)/.20;sheetIdx=2;cellIdx=2;scaleMul=.98;dx=9*(1-r);shearX=.06*(1-r)
   }else{
-   const r=(a-.76)/.24;cellIdx=0;dx=4*(1-r);shearX=.05*(1-r)
+   const r=(a-.84)/.16;cellIdx=0;dx=3*(1-r)
   }
   break
  }
  case 'cross':case 'dashHit':{
-  // 1.90m long-legged front kick with crisp coil, kick swoosh & recovery!
-  if(a<.15){cellIdx=3;dx=-7*(a/.15);syScale=.92;sxScale=1.06;shearX=-.11}
-  else if(a<.78){
-   const u=(a-.15)/.63,p=Math.sin(Math.PI*u);
-   cellIdx=5;dx=18*p+4;dy=-3*p;sxScale=1+.10*p;syScale=1-.03*p;shearX=.09*p;
-   if(u<.72)kickArc={kind:'front',u:u/.72,fade:1-u*.75}
+  // 5-frame 1.90m long-leg front kick: crouch -> knee chamber -> snap extension -> wide follow-through -> idle!
+  if(a<.10){cellIdx=3;dx=-7*(a/.10);syScale=.92;sxScale=1.06;shearX=-.11}
+  else if(a<.22){sheetIdx=3;cellIdx=0;scaleMul=1.00;dx=-2;dy=-3;syScale=1.02;shearX=-.05}
+  else if(a<.64){
+   const u=(a-.22)/.42,p=Math.sin(Math.PI*u);
+   cellIdx=5;dx=18*p+5;dy=-4*p;sxScale=1+.11*p;syScale=1-.03*p;shearX=.10*p;
+   if(u<.80)kickArc={kind:'front',u:u/.80,fade:1-u*.72}
+  }else if(a<.84){
+   const r=(a-.64)/.20;sheetIdx=3;cellIdx=1;scaleMul=1.00;dx=10*(1-r);shearX=.06*(1-r)
   }else{
-   const r=(a-.78)/.22;cellIdx=3;dx=6*(1-r);syScale=.96+.04*r
+   const r=(a-.84)/.16;cellIdx=3;dx=4*(1-r);syScale=.96+.04*r
   }
   break
  }
  case 'hook':{
-  // High long-legged roundhouse kick with upward lift & curved swoosh arc!
-  if(a<.15){cellIdx=3;dx=-8*(a/.15);syScale=.90;sxScale=1.08;shearX=-.12}
-  else if(a<.80){
-   const u=(a-.15)/.65,p=Math.sin(Math.PI*u);
-   cellIdx=6;dx=15*p+3;dy=-11*p;sxScale=1+.08*p;syScale=1+.05*p;tilt=-.07*p;
-   if(u<.74)kickArc={kind:'high',u:u/.74,fade:1-u*.75}
+  // 5-frame high roundhouse kick: chamber -> rising kick -> high apex kick -> wide balance follow-through -> settle!
+  if(a<.16){sheetIdx=3;cellIdx=0;scaleMul=1.00;dx=-7*(a/.16);dy=-2;syScale=.95;shearX=-.11}
+  else if(a<.28){cellIdx=5;dx=6;dy=-5;sxScale=1.05;shearX=.04}
+  else if(a<.66){
+   const u=(a-.28)/.38,p=Math.sin(Math.PI*u);
+   cellIdx=6;dx=16*p+4;dy=-12*p;sxScale=1+.09*p;syScale=1+.06*p;tilt=-.08*p;
+   if(u<.82)kickArc={kind:'high',u:u/.82,fade:1-u*.72}
+  }else if(a<.85){
+   const r=(a-.66)/.19;sheetIdx=3;cellIdx=1;scaleMul=1.00;dx=9*(1-r);dy=-4*(1-r);shearX=.05*(1-r)
   }else{
-   const r=(a-.80)/.20;cellIdx=3;dx=5*(1-r);syScale=.95+.05*r
+   const r=(a-.85)/.15;cellIdx=3;dx=4*(1-r);syScale=.95+.05*r
   }
   break
  }
  case 'rise':{
-  // Up Tilt: Minecraft Diamond Sword sweeping upward slash!
-  if(a<.14){cellIdx=3;dy=4*(a/.14);syScale=.90;sxScale=1.07;shearX=-.10}
-  else if(a<.78){
-   const u=(a-.14)/.64,p=Math.sin(Math.PI*u);
-   cellIdx=14;dy=-13*p;dx=5*(u-.3);syScale=1+.08*p;tilt=(u-.45)*-.16;
-   swordArc={kind:'up',u,range:152,fade:1-u*.55}
+  // 5-frame Up Tilt Diamond Sword sweep: low draw -> rising slice -> overhead apex -> upward rebound -> settle!
+  if(a<.13){sheetIdx=1;cellIdx=3;dy=4*(a/.13);syScale=.90;sxScale=1.07;shearX=-.10}
+  else if(a<.26){cellIdx=13;dx=6;dy=-3;tilt=-.12;swordArc={kind:'up',u:.18,range:148,fade:.9}}
+  else if(a<.68){
+   const u=(a-.26)/.42,p=Math.sin(Math.PI*u);
+   cellIdx=14;dy=-14*p;dx=5*(u-.3);syScale=1+.09*p;tilt=(u-.45)*-.18;
+   swordArc={kind:'up',u:.22+u*.78,range:154,fade:1-u*.55}
+  }else if(a<.86){
+   const r=(a-.68)/.18;sheetIdx=2;cellIdx=3;scaleMul=.99;dy=-6*(1-r);tilt=-.08*(1-r)
   }else{
-   const r=(a-.78)/.22;cellIdx=0;dy=-4*(1-r);tilt=-.06*(1-r)
+   const r=(a-.86)/.14;cellIdx=0;dy=-2*(1-r)
   }
   break
  }
  case 'lowKick':{
-  // Long-legged ground sweep with crouch coil & ground trail!
-  if(a<.14){cellIdx=3;syScale=.88;sxScale=1.08;dx=-4}
-  else if(a<.76){
-   const u=(a-.14)/.62,p=Math.sin(Math.PI*u);
-   cellIdx=7;dx=16*p+4;syScale=.94+.04*p;sxScale=1+.09*p;
-   if(u<.72)kickArc={kind:'low',u:u/.72,fade:1-u*.75}
+  // 5-frame low sweep: crouch -> chamber -> full low sweep -> leg retract -> stand!
+  if(a<.12){cellIdx=3;syScale=.88;sxScale=1.08;dx=-5}
+  else if(a<.22){sheetIdx=3;cellIdx=0;scaleMul=.96;dy=6;syScale=.90;dx=2}
+  else if(a<.68){
+   const u=(a-.22)/.46,p=Math.sin(Math.PI*u);
+   cellIdx=7;dx=17*p+4;syScale=.94+.04*p;sxScale=1+.10*p;
+   if(u<.78)kickArc={kind:'low',u:u/.78,fade:1-u*.72}
+  }else if(a<.86){
+   const r=(a-.68)/.18;sheetIdx=3;cellIdx=1;scaleMul=.96;dx=8*(1-r);syScale=.92+.06*r
   }else{
-   const r=(a-.76)/.24;cellIdx=3;dx=6*(1-r)
+   const r=(a-.86)/.14;cellIdx=3;dx=3*(1-r)
   }
   break
  }
@@ -221,7 +244,6 @@ function jdSprite(x,y,scale,dir,pose,a,t,flash,f){
   cellIdx=8;syScale=1+.08*riseV;sxScale=1-.06*riseV;tilt=-.05*riseV;break
  }
  case 'doubleJump':{
-  // Dedicated energetic upward rebound leap + crisp air ring!
   const q=saturate(a);
   sheetIdx=2;cellIdx=3;scaleMul=1.01;
   syScale=1+.11*(1-q);sxScale=1-.07*(1-q);
@@ -234,52 +256,63 @@ function jdSprite(x,y,scale,dir,pose,a,t,flash,f){
   cellIdx=8;tilt=.08+.06*dropV;syScale=1+.05*dropV;sxScale=1-.04*dropV;break
  }
  case 'aerial0':{
-  if(a<.14){cellIdx=8;syScale=.92;sxScale=1.06}
-  else if(a<.80){
-   const u=(a-.14)/.66,p=Math.sin(Math.PI*u);
-   cellIdx=14;dy=-11*p;syScale=1+.08*p;tilt=(u-.45)*-.18;
-   swordArc={kind:'up',u,range:154,fade:1-u*.55}
-  }else{cellIdx=8}
+  if(a<.14){sheetIdx=3;cellIdx=2;scaleMul=.92;syScale=.92;sxScale=1.06}
+  else if(a<.26){cellIdx=13;dy=-4;tilt=-.14;swordArc={kind:'up',u:.18,range:150,fade:.9}}
+  else if(a<.76){
+   const u=(a-.26)/.50,p=Math.sin(Math.PI*u);
+   cellIdx=14;dy=-12*p;syScale=1+.09*p;tilt=(u-.45)*-.20;
+   swordArc={kind:'up',u:.22+u*.78,range:156,fade:1-u*.55}
+  }else{sheetIdx=2;cellIdx=3;scaleMul=.98;dy=-4*(1-(a-.76)/.24)}
   break
  }
  case 'aerial1':case 'air':{
-  if(a<.15){cellIdx=8;dx=-6*(a/.15);tilt=-.08}
-  else if(a<.80){
-   const u=(a-.15)/.65,p=Math.sin(Math.PI*u);
-   cellIdx=9;dx=13*p;sxScale=1+.08*p;tilt=.06*p;
-   if(u<.72)kickArc={kind:'airF',u:u/.72,fade:1-u*.75}
+  if(a<.16){sheetIdx=3;cellIdx=2;scaleMul=.92;dx=-6*(a/.16);tilt=-.10}
+  else if(a<.70){
+   const u=(a-.16)/.54,p=Math.sin(Math.PI*u);
+   cellIdx=9;dx=14*p;sxScale=1+.09*p;tilt=.07*p;
+   if(u<.78)kickArc={kind:'airF',u:u/.78,fade:1-u*.72}
+  }else if(a<.88){
+   sheetIdx=3;cellIdx=1;scaleMul=.96;dx=6*(1-(a-.70)/.18)
   }else{cellIdx=8}
   break
  }
  case 'aerial2':{
-  if(a<.15){cellIdx=8;dx=6*(a/.15);tilt=.08}
-  else if(a<.80){
-   const u=(a-.15)/.65,p=Math.sin(Math.PI*u);
-   cellIdx=10;dx=-14*p;sxScale=1+.08*p;tilt=-.08*p;
-   if(u<.72)kickArc={kind:'airB',u:u/.72,fade:1-u*.75}
+  if(a<.16){sheetIdx=3;cellIdx=2;scaleMul=.92;dx=6*(a/.16);tilt=.10}
+  else if(a<.70){
+   const u=(a-.16)/.54,p=Math.sin(Math.PI*u);
+   cellIdx=10;dx=-15*p;sxScale=1+.09*p;tilt=-.09*p;
+   if(u<.78)kickArc={kind:'airB',u:u/.78,fade:1-u*.72}
+  }else if(a<.88){
+   sheetIdx=3;cellIdx=1;scaleMul=.96;dx=-6*(1-(a-.70)/.18)
   }else{cellIdx=8}
   break
  }
  case 'aerial3':{
-  // Down Air: Downward Minecraft Diamond Sword Pogo Thrust -> Springs into Rebound Pose on hit!
+  // Toon Link Stall-and-Fall Downward Diamond Sword Plunge + Pogo Bounce!
   const m=f?.move;
   if(m?.bounced){
    const rb=saturate((m.time-(m.bounceAt||0))/.24);
    sheetIdx=2;cellIdx=3;scaleMul=1.02;
    const pop=Math.sin(Math.PI*rb);
-   syScale=1+.14*(1-rb);sxScale=1-.09*(1-rb);
-   dy=-12*pop;tilt=-.12*(1-rb);
+   syScale=1+.15*(1-rb);sxScale=1-.10*(1-rb);
+   dy=-14*pop;tilt=-.12*(1-rb);
    airRing=Math.max(.02,rb);
-   swordArc={kind:'pogoBounce',u:rb,range:76,fade:1-rb};
-  }else if(a<.13){
-   cellIdx=8;dy=-8*(a/.13);syScale=.90;sxScale=1.08;
-  }else if(a<.84){
-   const u=(a-.13)/.71,pump=Math.sin(Math.min(1,u*3.2)*Math.PI*.5);
+   swordArc={kind:'pogoBounce',u:rb,range:82,fade:1-rb};
+  }else if((m?m.time:a*.66)<.11){
+   // Brief aerial stall/coil up top before diving straight down (Toon Link style!)
+   const st=saturate((m?m.time:a*.66)/.11);
+   sheetIdx=3;cellIdx=2;scaleMul=.93;
+   dy=-10*st;syScale=.90+.06*st;sxScale=1.08-.04*st;
+  }else if(a<.92){
+   // Fast vertical stall-and-fall Diamond Sword plunge!
+   const u=saturate(((m?m.time:a*.66)-.11)/.50);
+   const vib=Math.sin(t*46)*1.6;
    sheetIdx=2;cellIdx=0;scaleMul=1.10;
-   dy=28+10*pump;syScale=1+.06*pump;sxScale=1-.04*pump;
-   swordArc={kind:'downThrust',u,range:112,fade:1-u*.35};
+   dx=vib;dy=32+6*Math.min(1,u*4);syScale=1.08;sxScale=.93;
+   ghostTrail=true;
+   swordArc={kind:'downThrust',u,range:124,fade:1-u*.25};
   }else{
-   cellIdx=8;dy=8*(1-(a-.84)/.16)
+   cellIdx=8;dy=8*(1-(a-.92)/.08)
   }
   break
  }
@@ -291,18 +324,19 @@ function jdSprite(x,y,scale,dir,pose,a,t,flash,f){
  }
  case 'hang':cellIdx=12;break;
  case 'jdPearl':case 'jdPrompt':{
-  // Dedicated athletic casting lunge pose (jdanims[2]) + glowing orb in hand during windup!
-  if(a<.26){
-   const w=a/.26;
+  // 4-frame special cast: chamber -> windup with glowing orb -> throw lunge -> follow-through!
+  if(a<.12){sheetIdx=3;cellIdx=0;scaleMul=.99;dx=-8*(a/.12);shearX=-.09}
+  else if(a<.28){
+   const w=(a-.12)/.16;
    sheetIdx=2;cellIdx=2;scaleMul=.99;
    dx=-6*(1-w);syScale=.95+.04*w;shearX=-.06*(1-w);
    handOrb={kind:pose==='jdPearl'?'pearl':'prompt',q:w}
-  }else if(a<.82){
-   const u=(a-.26)/.56,p=Math.sin(Math.PI*u);
+  }else if(a<.80){
+   const u=(a-.28)/.52,p=Math.sin(Math.PI*u);
    sheetIdx=2;cellIdx=2;scaleMul=.99;
-   dx=14*p+4;sxScale=1+.08*p;shearX=.09*p;
+   dx=15*p+5;sxScale=1+.09*p;shearX=.10*p;
   }else{
-   const r=(a-.82)/.18;cellIdx=0;dx=5*(1-r)
+   const r=(a-.80)/.20;cellIdx=0;dx=5*(1-r)
   }
   break
  }
@@ -312,54 +346,82 @@ function jdSprite(x,y,scale,dir,pose,a,t,flash,f){
    const v=saturate(a*9);
    cellIdx=3;shearX=.14*v;syScale=1-.14*v;sxScale=1-.12*v;
   }else{
-   // Dramatic reappearance slash with Minecraft Diamond Sword + ghost afterimage!
+   // Multi-frame Meta Knight reappearance slash: high draw -> sweeping cut -> lunge follow-through!
    const slashT=f?.move?.slashAt!=null?saturate((f.move.time-f.move.slashAt)/.34):a;
-   cellIdx=slashT<.78?13:0;
-   dx=22*(1-slashT);sxScale=1+.14*Math.sin(Math.PI*slashT);shearX=.10*(1-slashT);
-   ghostTrail=slashT<.58;
-   if(slashT<.74)swordArc={kind:'cape',u:slashT/.74,range:148,fade:1-slashT*.6};
+   if(slashT<.16){cellIdx=14;dx=6;dy=-6;tilt=-.12}
+   else if(slashT<.68){cellIdx=13;dx=22*(1-slashT);sxScale=1+.14*Math.sin(Math.PI*slashT);shearX=.11*(1-slashT)}
+   else if(slashT<.88){sheetIdx=2;cellIdx=2;scaleMul=.99;dx=10*(1-(slashT-.68)/.20)}
+   else{cellIdx=0}
+   ghostTrail=slashT<.62;
+   if(slashT<.76)swordArc={kind:'cape',u:slashT/.76,range:152,fade:1-slashT*.6};
   }
   break
  }
  case 'jdUlt':{
   const st=f?.move?.stage??0;
-  cellIdx=st%2===0?13:14;
+  const sub=Math.floor((a*16)%3);
+  if(sub===0){sheetIdx=1;cellIdx=3}
+  else{sheetIdx=0;cellIdx=st%2===0?13:14}
   dx=16*Math.sin(t*30);sxScale=1.08;ghostTrail=true;
-  swordArc={kind:st%2===0?'cape':'up',u:(a*3)%1,range:158};
+  swordArc={kind:st%2===0?'cape':'up',u:(a*3)%1,range:162};
   break
  }
  case 'taunt':case 'win':
   cellIdx=15;dy=-Math.abs(Math.sin(t*6.5))*4;syScale=1+.025*Math.sin(t*6.5);break;
  case 'lose':cellIdx=11;break;
- case 'grab':cellIdx=a<.5?4:5;dx=6*Math.sin(Math.PI*a);break;
+ case 'grab':
+  if(a<.35){sheetIdx=3;cellIdx=0;scaleMul=.99;dx=4}
+  else if(a<.75){sheetIdx=2;cellIdx=2;scaleMul=.99;dx=10}
+  else{cellIdx=5;dx=6}
+  break;
  case 'charge':{
-  // Dedicated two-handed Minecraft Diamond Sword charge stance (jdExtrasCells[3])!
+  // Animated multi-pulse Minecraft Diamond Sword charge stance (jdExtrasCells[3] + deep tense shifts)!
   const k=heavyIndex(f?.chargeDir||'side'),q=saturate(a);
-  const vib=Math.sin(t*(48+q*42))*(.014+.022*q);
-  const pulse=Math.sin(t*18)*.016*q;
+  const vib=Math.sin(t*(48+q*42))*(.016+.024*q);
+  const pulse=Math.sin(t*16)*.022*(.4+q);
   sheetIdx=1;cellIdx=3;
-  if(k===1){dx=Math.sin(t*76)*2*q;syScale=.96-.09*q+pulse;sxScale=1.03+.06*q;shearX=.03*q+vib}
-  else if(k===2){dx=-4*q+Math.sin(t*76)*2*q;syScale=.93-.11*q+pulse;sxScale=1.04+.07*q;shearX=-.08*q+vib}
-  else{dx=-7*q+Math.sin(t*76)*2.2*q;syScale=.97-.06*q+pulse;sxScale=1.02+.05*q;shearX=(.10+.05*q)+vib}
+  if(k===1){dx=Math.sin(t*76)*2*q;dy=4*q;syScale=.95-.10*q+pulse;sxScale=1.03+.07*q;shearX=.04*q+vib;tilt=-.05*q}
+  else if(k===2){dx=-5*q+Math.sin(t*76)*2*q;dy=7*q;syScale=.90-.12*q+pulse;sxScale=1.05+.08*q;shearX=-.10*q+vib;tilt=.06*q}
+  else{dx=-9*q+Math.sin(t*76)*2.4*q;dy=2*q;syScale=.96-.07*q+pulse;sxScale=1.02+.06*q;shearX=(.12+.06*q)+vib;tilt=-.04*q}
   heavyInfo={mode:'charge',k,q};
   break
  }
  case 'powerHit':{
+  // True 5-frame Diamond Sword Heavy animations (Windup -> Mid-Cut -> Impact Apex -> Follow-Through -> Recovery)!
   const m=f?.move,k=m?.k??0,q=m?.charge??0;
   const u=m?((m.time-m.start)/(m.active||.13)):(a<.2?-.5:(a-.2)/.5);
   const tail=m?saturate((m.time-m.start-m.active)/Math.max(.01,m.duration-m.start-m.active)):saturate((a-.7)/.3);
   if(u<0){
+   // Deep anticipation coil right before swing!
    sheetIdx=1;cellIdx=3;
-   dx=k===0?-9:-4;syScale=k===1?.88:.92;sxScale=1.06;shearX=k===0?.14:k===1?.05:-.08;
-  }else if(tail<.48){
+   dx=k===0?-12:k===2?-6:-4;dy=k===2?6:3;
+   syScale=k===1?.86:k===2?.88:.91;sxScale=1.08;
+   shearX=k===0?.17:k===1?.07:-.10;
+  }else if(tail<.46){
    const uClip=saturate(u),arc=4*uClip*(1-uClip);
-   cellIdx=k===1?14:13;ghostTrail=q>.35&&tail<.28;
-   if(k===1){dx=6*(uClip-.3);dy=-(10+16*arc);syScale=1+.11*arc;tilt=(uClip-.45)*-.22}
-   else if(k===2){dx=16*(1-tail)+6*arc;dy=14*arc;sxScale=1+.12*arc;syScale=.90-.04*arc;tilt=.28*arc}
-   else{dx=18*(1-tail)+8*arc;dy=-3*arc;sxScale=1+.12*arc;tilt=(uClip-.35)*.14}
+   ghostTrail=tail<.30;
+   if(k===1){
+    // Up Heavy (Corte Ender): rising slash (13) -> overhead full extension (14)!
+    cellIdx=uClip<.32?13:14;
+    dx=6*(uClip-.25);dy=-(12+18*arc);syScale=1+.13*arc;tilt=(uClip-.45)*-.24
+   }else if(k===2){
+    // Down Heavy (Barrido Diamante): low drop (13) -> deep ground-skimming sweep!
+    cellIdx=uClip<.72?13:7;
+    dx=18*(1-tail)+8*arc;dy=18*arc+6;sxScale=1+.14*arc;syScale=.88-.05*arc;tilt=.30*arc
+   }else{
+    // Side Heavy (Tajo Diamante): high cleave (14) -> explosive forward Diamond Sword cut (13)!
+    cellIdx=uClip<.26?14:13;
+    dx=20*(1-tail)+10*arc;dy=-4*arc;sxScale=1+.14*arc;tilt=(uClip-.35)*.16
+   }
    swordArc={kind:k===1?'up':k===2?'low':'side',u:uClip,range:m?.range||138,fade:Math.max(0,1-tail*1.9)};
+  }else if(tail<.78){
+   // Distinct follow-through frame per heavy direction!
+   const r=(tail-.46)/.32;
+   if(k===1){sheetIdx=2;cellIdx=3;scaleMul=1.00;dy=-10*(1-r);tilt=-.10*(1-r)}
+   else if(k===2){sheetIdx=3;cellIdx=1;scaleMul=.97;dx=10*(1-r);syScale=.92+.06*r}
+   else{sheetIdx=2;cellIdx=2;scaleMul=.99;dx=14*(1-r);shearX=.12*(1-r)}
   }else{
-   cellIdx=tail>.78?0:3;dx=7*(1-tail);shearX=-.15*(1-tail);syScale=.96+.04*tail;
+   const r=(tail-.78)/.22;cellIdx=r>.5?0:3;dx=4*(1-r);syScale=.96+.04*r;
   }
   heavyInfo={mode:'hit',k,q,u,tail,range:m?.range||138};
   break
@@ -369,7 +431,7 @@ function jdSprite(x,y,scale,dir,pose,a,t,flash,f){
 
  const raw=jdSheets[sheetIdx];if(!raw.naturalWidth)return;
  const img=skinSheet(raw,14);
- const cells=sheetIdx===0?jdBaseCells:sheetIdx===1?jdExtrasCells:jdAnimsCells;
+ const cells=sheetIdx===0?jdBaseCells:sheetIdx===1?jdExtrasCells:sheetIdx===2?jdAnimsCells:jdCombatCells;
  const [sx,sy,w,ch,piv]=cells[cellIdx]||jdBaseCells[0];
  const sRatio=raw.naturalWidth/1024;
  const k=sheetIdx===0?kBase:sheetIdx===1?(h*1.12)/ch:(h*scaleMul)/ch;
@@ -483,14 +545,18 @@ function jdSprite(x,y,scale,dir,pose,a,t,flash,f){
    for(let j=0;j<3;j++)line(ctx,26+u*20,-18-j*6,range+12-j*8,-22-j*6,cols[j],4.5-j*1);
    drawDiamondPixels(range-8,-22,5,28,t)
   }else if(kind==='downThrust'){
-   // Vertical downward Diamond Sword pogo thrust gleam + speed lines below sneakers!
-   const bx=6,topY=-18,botY=46+Math.sin(u*Math.PI)*10;
+   // Toon Link fast vertical dive wind-streaks + gleaming Diamond Sword plunge!
+   const bx=6,topY=-130,botY=52+Math.sin(t*36)*5;
    for(let j=0;j<3;j++){
-    line(ctx,bx+(j-1)*5,topY,bx+(j-1)*2,botY-j*4,cols[j],5.5-j*1.4);
+    const lx=(j-1)*24;
+    line(ctx,bx+lx,topY+((t*240+j*37)%60),bx+lx,botY-30,j===1?'#4ef3ff':paper,j===1?3.5:2);
    }
-   ctx.strokeStyle='#4ef3ff';ctx.lineWidth=2.5;
-   ctx.beginPath();ctx.moveTo(bx-14,botY-22);ctx.lineTo(bx,botY+6);ctx.lineTo(bx+14,botY-22);ctx.stroke();
-   drawDiamondPixels(bx,botY-6,5,24,t)
+   for(let j=0;j<3;j++){
+    line(ctx,bx+(j-1)*5,-16,bx+(j-1)*2,botY-j*4,cols[j],5.8-j*1.4);
+   }
+   ctx.strokeStyle='#4ef3ff';ctx.lineWidth=3;
+   ctx.beginPath();ctx.moveTo(bx-16,botY-24);ctx.lineTo(bx,botY+8);ctx.lineTo(bx+16,botY-24);ctx.stroke();
+   drawDiamondPixels(bx,botY-4,6,26,t)
   }else if(kind==='pogoBounce'){
    // Expanding diamond burst underneath right as José Daniel pogo-bounces!
    ctx.strokeStyle='#4ef3ff';ctx.lineWidth=4*(1-u)+1;
@@ -521,42 +587,55 @@ function jdSprite(x,y,scale,dir,pose,a,t,flash,f){
 function jdAir(f,row,dir){
  f.move={
   name:'aerial'+row,row,time:0,
-  duration:[.38,.34,.37,.46][row],
-  damage:[13,12,14,14][row],
+  duration:[.38,.34,.37,.66][row],
+  damage:[13,12,14,16][row],
   launch:true,spike:row===3,
-  lift:[355,175,215,195][row],
-  knockback:[.92,.84,1.08,1.08][row],
+  lift:[355,175,215,205][row],
+  knockback:[.92,.84,1.08,1.14][row],
   style:row===0?'rise':row===3?'dive':'normal',
   bounced:false,bounceAt:0
  };
- if(row===3)f.vy=Math.max(f.vy,120);
+ if(row===3)f.vy=Math.min(f.vy,-65); // Brief Toon Link stall before fast plunge!
  f.chain=0;sound(row===0||row===3?'cut':'whizz')
+}
+
+function jdDiveLand(f,deck){
+ // Toon Link Down Air ground-slam shockwave when plunging straight into floor/platform!
+ const h=deck[2];
+ spray(f.x,h-6,18,['#4ef3ff','#b46bff',paper]);
+ shake=4;sound('slam');sound('clink');f.land=.20;
+ for(const e of players){
+  if(!enemies(f,e)||e.inv)continue;
+  if(Math.abs(e.x-f.x)<76&&Math.abs(e.y-h)<56){
+   impact(f,e,{name:'diveLand',damage:6,launch:true,lift:195,knockback:.65,style:'normal'},Math.sign(e.x-f.x)||f.face,h-36)
+  }
+ }
 }
 
 function jdAirHit(f,b,m){
  if(m.hit||m.bounced)return;
  const k=m.row,dir=k===2?-f.face:f.face;
- const startP=k===3?.13:.16,endP=k===3?.80:.74;
- if(f.phase<startP||f.phase>endP)return;
- // Extended reach: Downward Diamond Sword Pogo below sneakers (k=3), Up Sword (k=0), 1.90m long legs (k=1,2)!
- const [dx,dy,rx,ry]=[[16,-142,56,56],[82,-82,56,34],[-84,-82,56,34],[4,16,40,56]][k];
+ if(k===3){if(m.time<.11||f.phase>.92)return}
+ else if(f.phase<.16||f.phase>.74)return;
+ // Extended reach: Toon Link downward Diamond Sword plunge (k=3), Up Sword (k=0), 1.90m long legs (k=1,2)!
+ const [dx,dy,rx,ry]=[[16,-142,56,56],[82,-82,56,34],[-84,-82,56,34],[4,20,42,60]][k];
  const cx=f.x+dx*f.face,cy=f.y+dy;
  const hitW=hitWashers(f,cx,cy,rx,ry,dir);
  if(mode==='training')lab.areas.push({x:cx,y:cy,w:rx,h:ry});
  if(k===3&&hitW){
   // Pogo bounce off Maruca's washer!
   m.hit=true;m.bounced=true;m.bounceAt=m.time;m.duration=m.time+.24;
-  f.vy=-475;f.vx*=.84;f.jumps=Math.max(f.jumps,1);f.ground=null;
+  f.vy=-485;f.vx*=.84;f.jumps=Math.max(f.jumps,1);f.ground=null;
   spray(cx,cy+18,16,['#4ef3ff',paper,'#b46bff']);sound('clink');sound('jump');return
  }
  if(!b||b.inv)return;
  if(Math.abs(b.x-cx)<=rx+bodyWidth(b)&&b.y>=cy-ry&&b.y-hurtHeight(b)<=cy+ry){
   m.hit=true;impact(f,b,m,dir,cy);
   if(k===3){
-   // Classic Link/Hollow Knight Diamond Sword Pogo Bounce upward on enemy hit!
+   // Toon Link Down Air meteor spike + pogo bounce upward!
    m.bounced=true;m.bounceAt=m.time;m.duration=m.time+.24;
-   f.vy=-485;f.vx*=.82;f.jumps=Math.max(f.jumps,1);f.ground=null;
-   spray(cx,cy+22,18,['#4ef3ff',paper,'#b46bff']);
+   f.vy=-495;f.vx*=.82;f.jumps=Math.max(f.jumps,1);f.ground=null;
+   spray(cx,cy+22,20,['#4ef3ff',paper,'#b46bff']);
    sound('clink');sound('cut');sound('jump')
   }else if(k===0)spray(cx,cy,10,['#4ef3ff',paper,'#b46bff'])
  }
@@ -778,7 +857,9 @@ function jdShot(s,b,dt){
    notice(f,'ENDER TP!',.65);sound('shatter');sound('slap');
    return false
   }
-  if(s.vy>0&&decks.some(([dl,dr,dh])=>s.x>=dl&&s.x<=dr&&s.y+12>=dh&&s.y-12<=dh)){
+  // Pass cleanly through all floating platforms — only break if hitting the main stage floor (decks[0])!
+  const [dl,dr,dh]=decks[0];
+  if(s.vy>0&&s.x>=dl&&s.x<=dr&&s.y+12>=dh&&s.y-12<=dh){
    spray(s.x,s.y,14,['#4ef3ff','#8d42ff']);sound('clink');return false
   }
   return t<1.6

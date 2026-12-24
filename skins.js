@@ -266,7 +266,7 @@ function prewarmMatchSkins(){
    }else if(id===13&&typeof moyaSheets!=='undefined'){
     list.push(moyaSheets[0]);
    }else if(id===14&&typeof jdSheets!=='undefined'){
-    list.push(jdSheets[0],jdSheets[1],jdSheets[2]);
+    list.push(jdSheets[0],jdSheets[1],jdSheets[2],jdSheets[3]);
    }
    for(const img of list)if(img?.naturalWidth)skinSheet(img,id);
   });

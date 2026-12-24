@@ -237,6 +237,10 @@ function updateFighter(f,b,dt){
  if(recovering(f,11)||recovering(f,14)||f.move?.name==='gale'||jdHidden(f)){/* Velocidad fijada por el vuelo o teletransporte. */}
  else if(f.move?.name==='instaStone'&&f.move.stage===0)f.vy=Math.min(f.vy,20);
  else if(f.move?.name==='instaStone'&&f.move.stage===1)f.vy=880;
+ else if(f.p.id===14&&f.move?.name==='aerial3'&&!f.move.bounced){
+  if(f.move.time<.11){f.vy=Math.min(f.vy,-65);f.vx*=.92}
+  else{f.vy=690;f.vx*=.94}
+ }
  else if(sumFloat)f.vy=down?360:Math.min(42,f.vy+1500*dt);
  else if(bite?.flying)f.vy=0;
  else if(!spinning)f.vy+=1040*dt;
@@ -248,12 +252,13 @@ function updateFighter(f,b,dt){
  f.y+=f.vy*dt; if(f.y< -224&&!f.stun&&f.vy<0)f.vy=0;
  for(const deck of [...plates.map(p=>p.deck).filter(Boolean),...decks]){
  const [left,right,h]=deck;
- if((f.drop||down&&f.move?.skill!=null&&!f.stun)&&deck!==decks[0])continue;
+ if((f.drop||down&&(f.move?.skill!=null||f.p.id===14&&f.move?.name==='aerial3'&&!f.move.bounced)&&!f.stun)&&deck!==decks[0])continue;
  if(f.x>=left&&f.x<=right&&oldY<=h&&f.y>=h&&f.vy>=0){
  if(floorResponse(f,deck))break;
  if((f.move?.row!=null||f.move?.name==='air')&&!(f.move.name==='doubleKick'&&f.move.linked?.length&&f.move.time<.26)){
   const m=f.move;
-  f.lag=f.p.id===9&&m.row===3?.22:f.p.id===2?([4,5,7,8][m.row]||5)/60*(m.hit?.72:1):f.p.id===4?([5,6,7,10][m.row]||6)/60*(m.hit?.72:1):f.p.id===5?([5,6,8,10][m.row]||6)/60*(m.hit?.72:1):f.p.id===6?([5,6,8,11][m.row]||6)/60*(m.hit?.72:1):f.p.id===7?([6,7,9,12][m.row]||7)/60*(m.hit?.72:1):f.p.id===8?([5,6,7,9][m.row]||6)/60*(m.hit?.72:1):f.p.id===12?([6,6,7,10][m.row]||6)/60*(m.hit?.72:1):f.p.id===0&&m.row===3?9/60*(m.hit?.72:1):([5,7,9,13][m.row]||6)/60*(m.hit?.72:1);
+  if(f.p.id===14&&m.row===3&&!m.bounced&&m.time>=.11&&typeof jdDiveLand==='function')jdDiveLand(f,deck);
+  f.lag=f.p.id===14&&m.row===3&&!m.bounced?.18:f.p.id===9&&m.row===3?.22:f.p.id===2?([4,5,7,8][m.row]||5)/60*(m.hit?.72:1):f.p.id===4?([5,6,7,10][m.row]||6)/60*(m.hit?.72:1):f.p.id===5?([5,6,8,10][m.row]||6)/60*(m.hit?.72:1):f.p.id===6?([5,6,8,11][m.row]||6)/60*(m.hit?.72:1):f.p.id===7?([6,7,9,12][m.row]||7)/60*(m.hit?.72:1):f.p.id===8?([5,6,7,9][m.row]||6)/60*(m.hit?.72:1):f.p.id===12?([6,6,7,10][m.row]||6)/60*(m.hit?.72:1):f.p.id===0&&m.row===3?9/60*(m.hit?.72:1):([5,7,9,13][m.row]||6)/60*(m.hit?.72:1);
   f.move=null
  }
  if(recovering(f,11)||recovering(f,14)){f.lag=.12;f.vx*=.2;f.move=null}
