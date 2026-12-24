@@ -25,8 +25,12 @@ function aim(f){
  const x=320+(f.x-camX)*zoom,y=camY+(f.y-(f.p.id===2?350:375))*zoom;
  const dx=pointer.x-x,dy=pointer.y-y;
  const dir=pointer.active&&Math.abs(dx)>5?Math.sign(dx):f.face;
- const zone=!pointer.active||Math.hypot(dx,dy)<32?'near':Math.abs(dy)>Math.abs(dx)*.88?(dy<0?'up':'down'):'side';
  const axis=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
+ let zone=!pointer.active||Math.hypot(dx,dy)<32?'near':Math.abs(dy)>Math.abs(dx)*.88?(dy<0?'up':'down'):'side';
+ if(zone==='near'&&!f.ground){
+  if(keys.has('KeyS'))zone='down';
+  else if(keys.has('KeyW'))zone='up';
+ }
  if(tactile&&!pointer.active)return {x,y,...mobileAim(f,axis)};
  return {x,y,dir,zone,axis}
 }

@@ -69,6 +69,94 @@ function drawClaudeSpark(x,y,r,t,col='#d97757'){
  ctx.restore()
 }
 
+// Authentic 26x9 pixel-art Minecraft Diamond Sword (built once on offscreen canvas for razor-sharp 60 FPS swings!)
+let _jdSwordCanvas=null;
+function getJdSwordCanvas(){
+ if(_jdSwordCanvas)return _jdSwordCanvas;
+ const c=document.createElement('canvas');c.width=26;c.height=9;
+ const g=c.getContext('2d');
+ const pal={
+  '.':null,
+  'k':'#131626', // crisp dark pixel outline matching jdbase.png
+  'w':'#5e3a20', // wood grip shadow
+  'W':'#8f5b34', // wood grip highlight
+  't':'#0c5766', // deep teal guard/bevel
+  'c':'#18b9cc', // mid diamond teal
+  'C':'#44f0ff', // bright Minecraft diamond cyan
+  'L':'#a8fdff', // specular diamond core
+  'h':'#ffffff'  // crisp white gleam
+ };
+ const rows=[
+  '......kkk.................',
+  '.....ktCtk................',
+  '.....ktLtkkkkkkkkkkkkk....',
+  'kkkkkkcCkCLLLLhLLLCCCKk...'.replace('K','c'),
+  'kWwwWkcCkhCCCCCCCCCCCCtk..',
+  'kkkkkkcCkccccccccccctk....',
+  '.....ktCtkkkkkkkkkkkk.....',
+  '.....ktCtk................',
+  '......kkk.................'
+ ];
+ for(let y=0;y<rows.length;y++){
+  for(let x=0;x<rows[y].length;x++){
+   const col=pal[rows[y][x]];
+   if(col){g.fillStyle=col;g.fillRect(x,y,1,1)}
+  }
+ }
+ _jdSwordCanvas=c;
+ return c
+}
+
+// Draw sleek, accurately proportioned 60 FPS pixel-art Minecraft Diamond Sword anchored to José Daniel's gloved hand!
+function drawJdSword(hx,hy,ang,len=94,opts={}){
+ const sw=getJdSwordCanvas();
+ const {enchant=0,hands=true,t=0}=opts;
+ const scaleX=len/24,scaleY=scaleX*.72;
+ ctx.save();
+ ctx.translate(hx,hy);
+ ctx.rotate(ang);
+ if(enchant>0){
+  ctx.shadowColor=enchant>.65?'#b46bff':'#4ef3ff';
+  ctx.shadowBlur=6+enchant*8;
+ }
+ ctx.imageSmoothingEnabled=false;
+ // Anchor wooden handle grip (x=3.8, y=4.5 on 26x9 bitmap) right at his gloved hand pivot (0,0)!
+ ctx.drawImage(sw,-3.8*scaleX,-4.5*scaleY,26*scaleX,9*scaleY);
+ // Subtle enchantment pixel shimmer sweeping up the diamond blade
+ if(enchant>0){
+  ctx.globalAlpha=.4+.3*Math.sin(t*18);
+  const gx=7*scaleX+((t*110)%(13*scaleX));
+  rect(ctx,gx,-1.2*scaleY,2.4*scaleX,2.4*scaleY,'#e8c8ff');
+  ctx.globalAlpha=1
+ }
+ // Crisp compact gloved-finger clasp right over the wooden handle (matches sprite glove size!)
+ if(hands){
+  ctx.shadowBlur=0;
+  oval(ctx,0,0,5.2,4.4,'#131626');
+  oval(ctx,0,0,3.8,3.1,'#252b40');
+  oval(ctx,-.8,-.9,1.6,1.1,'#4c5678');
+ }
+ ctx.restore()
+}
+
+// Smash Bros. solid tapered crescent blade smear ribbon connecting trail -> current blade angle!
+function drawSwordRibbon(cx,cy,rIn,rOut,a0,a1,cols,alpha=.88){
+ if(Math.abs(a1-a0)<.03||alpha<=.02)return;
+ const ccw=a1<a0;
+ const midR=(rIn+rOut)*.5;
+ ctx.save();
+ // Outer cyan/purple glow fan
+ ctx.globalAlpha=alpha*.45;ctx.fillStyle=cols[0];
+ ctx.beginPath();ctx.arc(cx,cy,rOut+6,a0,a1,ccw);ctx.arc(cx,cy,Math.max(4,rIn-4),a1,a0,!ccw);ctx.closePath();ctx.fill();
+ // Main bright diamond crescent ribbon
+ ctx.globalAlpha=alpha*.82;ctx.fillStyle=cols[1];
+ ctx.beginPath();ctx.arc(cx,cy,rOut,a0,a1,ccw);ctx.arc(cx,cy,midR*.92,a1,a0,!ccw);ctx.closePath();ctx.fill();
+ // White-hot leading blade edge right behind the sword!
+ ctx.globalAlpha=alpha;ctx.fillStyle=cols[2];
+ ctx.beginPath();ctx.arc(cx,cy,rOut,a0+(a1-a0)*.42,a1,ccw);ctx.arc(cx,cy,rOut-7,a1,a0+(a1-a0)*.42,!ccw);ctx.closePath();ctx.fill();
+ ctx.restore()
+}
+
 function jdSprite(x,y,scale,dir,pose,a,t,flash,f){
  // Completely invisible during Meta Knight-style Dimensional Cape teleport (ZERO visual indicator!)
  if(jdHidden(f))return;
@@ -102,7 +190,10 @@ function jdSprite(x,y,scale,dir,pose,a,t,flash,f){
  }
 
  let sheetIdx=0,cellIdx=0,dx=0,dy=0,tilt=0,sxScale=1,syScale=1,shearX=0,scaleMul=1;
- let heavyInfo=null,swordArc=null,kickArc=null,ghostTrail=false,handOrb=null,airRing=0;
+ let heavyInfo=null,swordArc=null,kickArc=null,ghostTrail=false,handOrb=null,airRing=0,swordProp=null;
+
+ const easeOut=u=>1-Math.pow(1-saturate(u),3);
+ const easeInOut=u=>{u=saturate(u);return u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2};
 
  switch(pose){
  case 'idle':{
@@ -210,17 +301,23 @@ function jdSprite(x,y,scale,dir,pose,a,t,flash,f){
   break
  }
  case 'rise':{
-  // 5-frame Up Tilt Diamond Sword sweep: low draw -> rising slice -> overhead apex -> upward rebound -> settle!
-  if(a<.13){sheetIdx=1;cellIdx=3;dy=4*(a/.13);syScale=.90;sxScale=1.07;shearX=-.10}
-  else if(a<.26){cellIdx=13;dx=6;dy=-3;tilt=-.12;swordArc={kind:'up',u:.18,range:148,fade:.9}}
-  else if(a<.68){
-   const u=(a-.26)/.42,p=Math.sin(Math.PI*u);
-   cellIdx=14;dy=-14*p;dx=5*(u-.3);syScale=1+.09*p;tilt=(u-.45)*-.18;
-   swordArc={kind:'up',u:.22+u*.78,range:154,fade:1-u*.55}
-  }else if(a<.86){
-   const r=(a-.68)/.18;sheetIdx=2;cellIdx=3;scaleMul=.99;dy=-6*(1-r);tilt=-.08*(1-r)
+  // Up Tilt: Real 60fps 220-deg overhead Minecraft Diamond Sword sweep anchored to his raised fist!
+  if(a<.16){
+   const w=a/.16;
+   cellIdx=3;dx=-6*w;dy=5*w;syScale=1-.10*w;sxScale=1+.08*w;shearX=-.12*w;
+   swordProp={hx:16-8*w,hy:-86+6*w,ang:2.30-.2*w,len:92,enchant:.35};
+  }else if(a<.78){
+   const u=(a-.16)/.62,sw=easeOut(u),p=Math.sin(Math.PI*u);
+   if(u<.25){sheetIdx=3;cellIdx=0;scaleMul=1.00}
+   else{sheetIdx=2;cellIdx=3;scaleMul=1.01}
+   dx=-4+14*sw;dy=-16*p;syScale=1+.09*p;tilt=-.16+sw*.26;
+   const aStart=-2.70,aEnd=.20,ang=aStart+(aEnd-aStart)*sw;
+   const hx=dx+22*Math.cos(ang*.5)+12,hy=-112+dy*.5+14*Math.sin(ang);
+   swordProp={hx,hy,ang,len:98,enchant:.75};
+   swordArc={kind:'ribbon',cx:dx+14,cy:-106+dy*.5,rIn:40,rOut:114,a0:Math.max(aStart,ang-1.65),a1:ang,fade:1-u*.55};
   }else{
-   const r=(a-.86)/.14;cellIdx=0;dy=-2*(1-r)
+   const r=(a-.78)/.22;cellIdx=0;dx=10*(1-r);dy=-4*(1-r);tilt=.08*(1-r);
+   swordProp={hx:26*(1-r)+10,hy:-92,ang:.20+.55*r,len:88*(1-r*.3),enchant:.2*(1-r)};
   }
   break
  }
@@ -256,13 +353,22 @@ function jdSprite(x,y,scale,dir,pose,a,t,flash,f){
   cellIdx=8;tilt=.08+.06*dropV;syScale=1+.05*dropV;sxScale=1-.04*dropV;break
  }
  case 'aerial0':{
-  if(a<.14){sheetIdx=3;cellIdx=2;scaleMul=.92;syScale=.92;sxScale=1.06}
-  else if(a<.26){cellIdx=13;dy=-4;tilt=-.14;swordArc={kind:'up',u:.18,range:150,fade:.9}}
-  else if(a<.76){
-   const u=(a-.26)/.50,p=Math.sin(Math.PI*u);
-   cellIdx=14;dy=-12*p;syScale=1+.09*p;tilt=(u-.45)*-.20;
-   swordArc={kind:'up',u:.22+u*.78,range:156,fade:1-u*.55}
-  }else{sheetIdx=2;cellIdx=3;scaleMul=.98;dy=-4*(1-(a-.76)/.24)}
+  // Up Air: 60fps overhead 220-deg Minecraft Diamond Sword arc anchored to raised fist!
+  if(a<.15){
+   const w=a/.15;sheetIdx=3;cellIdx=2;scaleMul=.94;syScale=.92;sxScale=1.06;tilt=-.16*w;
+   swordProp={hx:-16,hy:-106,ang:-2.70,len:92,enchant:.4};
+  }else if(a<.80){
+   const u=(a-.15)/.65,sw=easeOut(u),p=Math.sin(Math.PI*u);
+   sheetIdx=2;cellIdx=3;scaleMul=1.00;
+   dy=-12*p;syScale=1+.08*p;tilt=-.18+sw*.30;
+   const aStart=-2.75,aEnd=.30,ang=aStart+(aEnd-aStart)*sw;
+   const hx=16+16*Math.cos(ang*.6),hy=-118+dy*.5+12*Math.sin(ang);
+   swordProp={hx,hy,ang,len:100,enchant:.8};
+   swordArc={kind:'ribbon',cx:14,cy:-112+dy*.5,rIn:42,rOut:118,a0:Math.max(aStart,ang-1.75),a1:ang,fade:1-u*.55};
+  }else{
+   const r=(a-.80)/.20;cellIdx=8;tilt=.10*(1-r);
+   swordProp={hx:24,hy:-96,ang:.30+.45*r,len:88*(1-r*.3),enchant:.2*(1-r)};
+  }
   break
  }
  case 'aerial1':case 'air':{
@@ -288,31 +394,38 @@ function jdSprite(x,y,scale,dir,pose,a,t,flash,f){
   break
  }
  case 'aerial3':{
-  // Toon Link Stall-and-Fall Downward Diamond Sword Plunge + Pogo Bounce!
+  // TRUE TOON LINK DOWN AIR:
+  // 1) Brief stall flipping the Diamond Sword 180° downward into two-handed grip!
+  // 2) Uses real two-handed downward-sword sprite (jdanims[0]) stretched upright + gleaming extended downward blade & wind streaks!
+  // 3) On enemy/washer hit: POGO BOUNCE UPWARD with rebound leap (jdanims[3]) & sword held in raised fist!
   const m=f?.move;
   if(m?.bounced){
    const rb=saturate((m.time-(m.bounceAt||0))/.24);
-   sheetIdx=2;cellIdx=3;scaleMul=1.02;
+   sheetIdx=2;cellIdx=3;scaleMul=1.01;
    const pop=Math.sin(Math.PI*rb);
-   syScale=1+.15*(1-rb);sxScale=1-.10*(1-rb);
+   syScale=1+.13*(1-rb);sxScale=1-.08*(1-rb);
    dy=-14*pop;tilt=-.12*(1-rb);
    airRing=Math.max(.02,rb);
-   swordArc={kind:'pogoBounce',u:rb,range:82,fade:1-rb};
+   const flipAng=1.2-easeOut(rb)*2.35;
+   swordProp={hx:30,hy:-132+dy*.6,ang:flipAng,len:94,enchant:.75*(1-rb*.5)};
+   swordArc={kind:'pogoBounce',u:rb,range:86,fade:1-rb};
   }else if((m?m.time:a*.66)<.11){
-   // Brief aerial stall/coil up top before diving straight down (Toon Link style!)
    const st=saturate((m?m.time:a*.66)/.11);
-   sheetIdx=3;cellIdx=2;scaleMul=.93;
-   dy=-10*st;syScale=.90+.06*st;sxScale=1.08-.04*st;
+   sheetIdx=3;cellIdx=2;scaleMul=.94;
+   dy=-12*st;syScale=.92+.06*st;sxScale=1.08-.04*st;tilt=-.20*(1-st);
+   const flipAng=-1.57+easeInOut(st)*3.14;
+   swordProp={hx:24,hy:-98+dy*.5,ang:flipAng,len:94,enchant:.85};
   }else if(a<.92){
-   // Fast vertical stall-and-fall Diamond Sword plunge!
+   // Real two-handed downward Minecraft Diamond Sword plunge sprite (jdanims[0]) braced tall + Toon Link vertical dive streaks!
    const u=saturate(((m?m.time:a*.66)-.11)/.50);
-   const vib=Math.sin(t*46)*1.6;
-   sheetIdx=2;cellIdx=0;scaleMul=1.10;
-   dx=vib;dy=32+6*Math.min(1,u*4);syScale=1.08;sxScale=.93;
+   const vib=Math.sin(t*56)*1.3;
+   sheetIdx=2;cellIdx=0;scaleMul=1.16;
+   dx=vib;dy=28;syScale=1.06;sxScale=.95;tilt=0;
    ghostTrail=true;
-   swordArc={kind:'downThrust',u,range:124,fade:1-u*.25};
+   swordArc={kind:'downThrust',u,range:128,fade:1-u*.2};
   }else{
-   cellIdx=8;dy=8*(1-(a-.92)/.08)
+   const r=(a-.92)/.08;cellIdx=8;dy=4*(1-r);
+   swordProp={hx:22,hy:-88,ang:Math.PI/2-r*.9,len:88*(1-r*.3),enchant:.3*(1-r)};
   }
   break
  }
@@ -324,7 +437,6 @@ function jdSprite(x,y,scale,dir,pose,a,t,flash,f){
  }
  case 'hang':cellIdx=12;break;
  case 'jdPearl':case 'jdPrompt':{
-  // 4-frame special cast: chamber -> windup with glowing orb -> throw lunge -> follow-through!
   if(a<.12){sheetIdx=3;cellIdx=0;scaleMul=.99;dx=-8*(a/.12);shearX=-.09}
   else if(a<.28){
    const w=(a-.12)/.16;
@@ -346,24 +458,29 @@ function jdSprite(x,y,scale,dir,pose,a,t,flash,f){
    const v=saturate(a*9);
    cellIdx=3;shearX=.14*v;syScale=1-.14*v;sxScale=1-.12*v;
   }else{
-   // Multi-frame Meta Knight reappearance slash: high draw -> sweeping cut -> lunge follow-through!
    const slashT=f?.move?.slashAt!=null?saturate((f.move.time-f.move.slashAt)/.34):a;
-   if(slashT<.16){cellIdx=14;dx=6;dy=-6;tilt=-.12}
-   else if(slashT<.68){cellIdx=13;dx=22*(1-slashT);sxScale=1+.14*Math.sin(Math.PI*slashT);shearX=.11*(1-slashT)}
-   else if(slashT<.88){sheetIdx=2;cellIdx=2;scaleMul=.99;dx=10*(1-(slashT-.68)/.20)}
-   else{cellIdx=0}
-   ghostTrail=slashT<.62;
-   if(slashT<.76)swordArc={kind:'cape',u:slashT/.76,range:152,fade:1-slashT*.6};
+   const sw=easeOut(saturate(slashT/.68));
+   if(slashT<.18){sheetIdx=3;cellIdx=0;scaleMul=1.00;dx=-6;shearX=-.14}
+   else if(slashT<.84){sheetIdx=2;cellIdx=2;scaleMul=1.01;dx=-6+26*sw;shearX=-.10+.22*sw;tilt=-.10+.20*sw}
+   else{cellIdx=0;dx=10*(1-(slashT-.84)/.16)}
+   ghostTrail=slashT<.66;
+   const aStart=-2.45,aEnd=1.15,ang=aStart+(aEnd-aStart)*sw;
+   const hx=dx+64*Math.min(1,sw*1.35)+6,hy=-104+26*Math.max(0,sw-.5);
+   if(slashT<.88)swordProp={hx,hy,ang,len:104,enchant:1};
+   if(slashT<.78)swordArc={kind:'ribbon',cape:true,cx:dx+32,cy:-96,rIn:42,rOut:130,a0:Math.max(aStart,ang-1.85),a1:ang,fade:1-slashT*.85};
   }
   break
  }
  case 'jdUlt':{
   const st=f?.move?.stage??0;
-  const sub=Math.floor((a*16)%3);
-  if(sub===0){sheetIdx=1;cellIdx=3}
-  else{sheetIdx=0;cellIdx=st%2===0?13:14}
-  dx=16*Math.sin(t*30);sxScale=1.08;ghostTrail=true;
-  swordArc={kind:st%2===0?'cape':'up',u:(a*3)%1,range:162};
+  const sub=(a*4)%1,sw=easeOut(sub);
+  sheetIdx=st%2===0?2:3;cellIdx=st%2===0?2:1;scaleMul=1.01;
+  dx=-8+28*sw;shearX=-.10+.22*sw;ghostTrail=true;
+  const aStart=st%2===0?-2.55:1.30,aEnd=st%2===0?1.20:-2.35;
+  const ang=aStart+(aEnd-aStart)*sw;
+  const hx=dx+56*Math.min(1,sw*1.3)+8,hy=-100;
+  swordProp={hx,hy,ang,len:108,enchant:1};
+  swordArc={kind:'ribbon',cape:true,cx:dx+30,cy:-94,rIn:42,rOut:136,a0:aStart+(aEnd-aStart)*Math.max(0,sw-.55),a1:ang,fade:.95};
   break
  }
  case 'taunt':case 'win':
@@ -375,53 +492,73 @@ function jdSprite(x,y,scale,dir,pose,a,t,flash,f){
   else{cellIdx=5;dx=6}
   break;
  case 'charge':{
-  // Animated multi-pulse Minecraft Diamond Sword charge stance (jdExtrasCells[3] + deep tense shifts)!
+  // Real 60 FPS animated sword charge: sword anchored directly to his rear gloved fist as he coils deeper!
   const k=heavyIndex(f?.chargeDir||'side'),q=saturate(a);
-  const vib=Math.sin(t*(48+q*42))*(.016+.024*q);
-  const pulse=Math.sin(t*16)*.022*(.4+q);
-  sheetIdx=1;cellIdx=3;
-  if(k===1){dx=Math.sin(t*76)*2*q;dy=4*q;syScale=.95-.10*q+pulse;sxScale=1.03+.07*q;shearX=.04*q+vib;tilt=-.05*q}
-  else if(k===2){dx=-5*q+Math.sin(t*76)*2*q;dy=7*q;syScale=.90-.12*q+pulse;sxScale=1.05+.08*q;shearX=-.10*q+vib;tilt=.06*q}
-  else{dx=-9*q+Math.sin(t*76)*2.4*q;dy=2*q;syScale=.96-.07*q+pulse;sxScale=1.02+.06*q;shearX=(.12+.06*q)+vib;tilt=-.04*q}
+  const vib=Math.sin(t*(48+q*42))*(.014+.022*q);
+  const pulse=Math.sin(t*14)*.022*(.4+q);
+  cellIdx=3;
+  if(k===1){
+   dx=Math.sin(t*72)*2*q;dy=7*q;syScale=.94-.11*q+pulse;sxScale=1.04+.08*q;shearX=-.06-.05*q+vib;
+   swordProp={hx:14+dx,hy:-84+dy,ang:2.35-.25*q+Math.sin(t*22)*.04,len:96+q*8,enchant:.45+.55*q};
+  }else if(k===2){
+   dx=-5*q+Math.sin(t*72)*2*q;dy=10*q;syScale=.89-.11*q+pulse;sxScale=1.07+.07*q;shearX=-.12-.05*q+vib;
+   swordProp={hx:12+dx,hy:-62+dy,ang:2.70-.18*q+Math.sin(t*22)*.04,len:94+q*8,enchant:.45+.55*q};
+  }else{
+   dx=-10*q+Math.sin(t*72)*2.2*q;dy=3*q;syScale=.95-.07*q+pulse;sxScale=1.03+.06*q;shearX=-.10-.09*q+vib;tilt=-.05*q;
+   swordProp={hx:18+dx,hy:-98+dy,ang:-2.20-.38*q+Math.sin(t*22)*.04,len:98+q*10,enchant:.45+.55*q};
+  }
   heavyInfo={mode:'charge',k,q};
   break
  }
  case 'powerHit':{
-  // True 5-frame Diamond Sword Heavy animations (Windup -> Mid-Cut -> Impact Apex -> Follow-Through -> Recovery)!
+  // TRUE 60 FPS ARTICULATED MINECRAFT DIAMOND SWORD HEAVIES!
+  // Sword hilt follows José Daniel's actual gloved hand through a 220°–235° swing arc + Smash Bros. crescent ribbon!
   const m=f?.move,k=m?.k??0,q=m?.charge??0;
   const u=m?((m.time-m.start)/(m.active||.13)):(a<.2?-.5:(a-.2)/.5);
   const tail=m?saturate((m.time-m.start-m.active)/Math.max(.01,m.duration-m.start-m.active)):saturate((a-.7)/.3);
+  const sLen=98+q*14;
   if(u<0){
-   // Deep anticipation coil right before swing!
-   sheetIdx=1;cellIdx=3;
-   dx=k===0?-12:k===2?-6:-4;dy=k===2?6:3;
-   syScale=k===1?.86:k===2?.88:.91;sxScale=1.08;
-   shearX=k===0?.17:k===1?.07:-.10;
-  }else if(tail<.46){
-   const uClip=saturate(u),arc=4*uClip*(1-uClip);
-   ghostTrail=tail<.30;
+   sheetIdx=3;cellIdx=0;scaleMul=.98;
+   dx=k===0?-14:k===2?-8:-5;dy=k===2?9:4;
+   syScale=.89;sxScale=1.09;shearX=-.16;tilt=-.09;
+   const wAng=k===1?2.45:k===2?2.80:-2.60;
+   swordProp={hx:14+dx,hy:k===2?-60:k===1?-82:-106,ang:wAng,len:sLen,enchant:.9};
+  }else if(tail<.62){
+   const prog=saturate(u*.72+tail*.45),sw=easeOut(prog),arc=4*saturate(u)*(1-saturate(u));
+   ghostTrail=tail<.28;
    if(k===1){
-    // Up Heavy (Corte Ender): rising slash (13) -> overhead full extension (14)!
-    cellIdx=uClip<.32?13:14;
-    dx=6*(uClip-.25);dy=-(12+18*arc);syScale=1+.13*arc;tilt=(uClip-.45)*-.24
+    // UP HEAVY (Corte Ender): springs skyward sweeping 235° OVERHEAD from raised fist!
+    sheetIdx=prog<.30?3:2;cellIdx=prog<.30?0:3;scaleMul=1.01;
+    dx=-4+18*sw;dy=-18*Math.sin(Math.PI*Math.min(1,prog*1.1));
+    syScale=1+.11*arc;tilt=-.18+sw*.30;shearX=-.08+sw*.16;
+    const a0=-2.80,a1=.38,ang=a0+(a1-a0)*sw;
+    const hx=dx+22+12*Math.cos(ang*.5),hy=-124+dy*.6+10*Math.sin(ang);
+    swordProp={hx,hy,ang,len:sLen+6,enchant:.95};
+    swordArc={kind:'ribbon',cx:dx+16,cy:-112+dy*.5,rIn:44,rOut:sLen+26,a0:Math.max(a0,ang-1.95),a1:ang,fade:Math.max(0,1-tail*1.6)};
    }else if(k===2){
-    // Down Heavy (Barrido Diamante): low drop (13) -> deep ground-skimming sweep!
-    cellIdx=uClip<.72?13:7;
-    dx=18*(1-tail)+8*arc;dy=18*arc+6;sxScale=1+.14*arc;syScale=.88-.05*arc;tilt=.30*arc
+    // DOWN HEAVY (Barrido Diamante): deep ground lunge sweeping sword razor-low from outstretched hand!
+    sheetIdx=prog<.65?0:3;cellIdx=prog<.65?7:1;scaleMul=.98;
+    dx=-6+26*sw;dy=8*Math.sin(Math.PI*Math.min(1,prog));
+    sxScale=1+.11*arc;syScale=.91;shearX=-.08+.22*sw;tilt=.12*sw;
+    const a0=2.65,a1=-.14,ang=a0+(a1-a0)*sw;
+    const hx=dx+46*Math.min(1,sw*1.25)+6,hy=-40+8*sw;
+    swordProp={hx,hy,ang,len:sLen,enchant:.95};
+    swordArc={kind:'ribbon',cx:dx+24,cy:-36,rIn:34,rOut:sLen+20,a0:Math.min(a0,ang+1.75),a1:ang,fade:Math.max(0,1-tail*1.6)};
    }else{
-    // Side Heavy (Tajo Diamante): high cleave (14) -> explosive forward Diamond Sword cut (13)!
-    cellIdx=uClip<.26?14:13;
-    dx=20*(1-tail)+10*arc;dy=-4*arc;sxScale=1+.14*arc;tilt=(uClip-.35)*.16
+    // SIDE HEAVY (Tajo Diamante): explosive forward lunge cleaving 220° directly from his outstretched hand!
+    sheetIdx=2;cellIdx=2;scaleMul=1.01;
+    dx=-12+34*sw;dy=-3*arc;
+    sxScale=1+.12*arc;shearX=-.14+.28*sw;tilt=-.10+.22*sw;
+    const a0=-2.55,a1=1.08,ang=a0+(a1-a0)*sw;
+    const hx=dx+62*Math.min(1,sw*1.25)+6,hy=-104+20*Math.max(0,sw-.55);
+    swordProp={hx,hy,ang,len:sLen+4,enchant:.95};
+    swordArc={kind:'ribbon',cx:dx+32,cy:-96,rIn:44,rOut:sLen+28,a0:Math.max(a0,ang-1.95),a1:ang,fade:Math.max(0,1-tail*1.6)};
    }
-   swordArc={kind:k===1?'up':k===2?'low':'side',u:uClip,range:m?.range||138,fade:Math.max(0,1-tail*1.9)};
-  }else if(tail<.78){
-   // Distinct follow-through frame per heavy direction!
-   const r=(tail-.46)/.32;
-   if(k===1){sheetIdx=2;cellIdx=3;scaleMul=1.00;dy=-10*(1-r);tilt=-.10*(1-r)}
-   else if(k===2){sheetIdx=3;cellIdx=1;scaleMul=.97;dx=10*(1-r);syScale=.92+.06*r}
-   else{sheetIdx=2;cellIdx=2;scaleMul=.99;dx=14*(1-r);shearX=.12*(1-r)}
   }else{
-   const r=(tail-.78)/.22;cellIdx=r>.5?0:3;dx=4*(1-r);syScale=.96+.04*r;
+   const r=(tail-.62)/.38;
+   cellIdx=r>.55?0:3;dx=12*(1-r);shearX=.12*(1-r);syScale=.96+.04*r;
+   const endAng=k===1?.38+.4*r:k===2?-.14+.35*r:1.08+.3*r;
+   swordProp={hx:28*(1-r)+14,hy:k===2?-44:-92,ang:endAng,len:sLen*(1-r*.35),enchant:.35*(1-r)};
   }
   heavyInfo={mode:'hit',k,q,u,tail,range:m?.range||138};
   break
@@ -464,6 +601,16 @@ function jdSprite(x,y,scale,dir,pose,a,t,flash,f){
   ctx.beginPath();ctx.arc(0,cy,h*.54+Math.sin(t*18)*2,-1.57,6.28*q-1.57);ctx.stroke();
   drawDiamondPixels(10,-h*.68,6,48,t);
   ctx.restore()
+ }
+
+ // Draw Smash-style crescent ribbon behind character face when overhead so José Daniel's face stays crystal-clear!
+ if(swordArc&&swordArc.kind==='ribbon'){
+  const {fade=1}=swordArc;
+  const cols=swordArc.cape?['#b46bff','#4ef3ff',paper]:['#17c5d8','#4ef3ff',paper];
+  drawSwordRibbon(swordArc.cx,swordArc.cy,swordArc.rIn,swordArc.rOut,swordArc.a0,swordArc.a1,cols,.86*fade);
+  const tipX=swordArc.cx+Math.cos(swordArc.a1)*swordArc.rOut;
+  const tipY=swordArc.cy+Math.sin(swordArc.a1)*swordArc.rOut;
+  drawDiamondPixels(tipX,tipY,6,34,t)
  }
 
  // Subtle cyan/purple speed-afterimage during Cape slash, Ult, Heavy, and Evade!
@@ -530,46 +677,35 @@ function jdSprite(x,y,scale,dir,pose,a,t,flash,f){
   ctx.restore()
  }
 
- // Minecraft Diamond Sword cyan + enchantment slash arcs!
+ // Toon Link dive aura & pogo bounce ring!
  if(swordArc){
-  const {kind,u,range,fade=1}=swordArc;
-  ctx.save();ctx.globalAlpha=.86*fade;ctx.lineCap='round';
-  const cols=kind==='cape'?['#b46bff','#4ef3ff',paper]:['#17c5d8','#4ef3ff',paper];
-  if(kind==='up'){
-   for(let j=0;j<3;j++){
-    ctx.strokeStyle=cols[j];ctx.lineWidth=6-j*1.5;
-    ctx.beginPath();ctx.arc(10,-range+82,102-j*8,-.45-u*2.3,-.45-u*2.3+1.25);ctx.stroke()
+  const {kind,u=0,fade=1}=swordArc;
+  if(kind==='downThrust'){
+   // Centered dead-on the downward Minecraft Diamond Sword tip (bx=15)!
+   ctx.save();ctx.globalAlpha=.88*fade;ctx.lineCap='round';
+   const bx=15,topY=-145,botY=40+Math.sin(t*40)*4;
+   for(let j=0;j<4;j++){
+    const lx=(j-1.5)*22,off=(t*320+j*41)%70;
+    line(ctx,bx+lx-8,topY+off,bx+lx-8,topY+off+58,j%2?'#4ef3ff':paper,j%2?3:2);
    }
-   drawDiamondPixels(14,-range+20,5,34,t)
-  }else if(kind==='low'){
-   for(let j=0;j<3;j++)line(ctx,26+u*20,-18-j*6,range+12-j*8,-22-j*6,cols[j],4.5-j*1);
-   drawDiamondPixels(range-8,-22,5,28,t)
-  }else if(kind==='downThrust'){
-   // Toon Link fast vertical dive wind-streaks + gleaming Diamond Sword plunge!
-   const bx=6,topY=-130,botY=52+Math.sin(t*36)*5;
-   for(let j=0;j<3;j++){
-    const lx=(j-1)*24;
-    line(ctx,bx+lx,topY+((t*240+j*37)%60),bx+lx,botY-30,j===1?'#4ef3ff':paper,j===1?3.5:2);
-   }
-   for(let j=0;j<3;j++){
-    line(ctx,bx+(j-1)*5,-16,bx+(j-1)*2,botY-j*4,cols[j],5.8-j*1.4);
-   }
-   ctx.strokeStyle='#4ef3ff';ctx.lineWidth=3;
-   ctx.beginPath();ctx.moveTo(bx-16,botY-24);ctx.lineTo(bx,botY+8);ctx.lineTo(bx+16,botY-24);ctx.stroke();
-   drawDiamondPixels(bx,botY-4,6,26,t)
+   ctx.fillStyle='#4ef3ff40';
+   ctx.beginPath();ctx.moveTo(bx-18,-24);ctx.lineTo(bx,botY+16);ctx.lineTo(bx+18,-24);ctx.closePath();ctx.fill();
+   ctx.strokeStyle=paper;ctx.lineWidth=2.8;
+   ctx.beginPath();ctx.moveTo(bx-14,botY-18);ctx.lineTo(bx,botY+12);ctx.lineTo(bx+14,botY-18);ctx.stroke();
+   drawDiamondPixels(bx,botY,6,24,t);
+   ctx.restore()
   }else if(kind==='pogoBounce'){
-   // Expanding diamond burst underneath right as José Daniel pogo-bounces!
-   ctx.strokeStyle='#4ef3ff';ctx.lineWidth=4*(1-u)+1;
-   ctx.beginPath();ctx.ellipse(4,16+u*16,24+u*42,7+u*8,0,0,Math.PI*2);ctx.stroke();
-   drawDiamondPixels(4,18,6,34,t)
-  }else{
-   for(let j=0;j<3;j++){
-    ctx.strokeStyle=cols[j];ctx.lineWidth=6-j*1.4;
-    ctx.beginPath();ctx.arc(28+u*16,-88,68+j*12,-1.12,1.12);ctx.stroke()
-   }
-   drawDiamondPixels(range*.85,-88,6,36,t)
+   ctx.save();ctx.globalAlpha=.9*fade;
+   ctx.strokeStyle='#4ef3ff';ctx.lineWidth=4.5*(1-u)+1;
+   ctx.beginPath();ctx.ellipse(4,16+u*18,26+u*48,8+u*10,0,0,Math.PI*2);ctx.stroke();
+   drawDiamondPixels(4,18,7,36,t);
+   ctx.restore()
   }
-  ctx.restore()
+ }
+
+ // Draw the 60 FPS articulated Minecraft Diamond Sword ON TOP (gripped solidly in his gloved hands!)
+ if(swordProp){
+  drawJdSword(swordProp.hx,swordProp.hy,swordProp.ang,swordProp.len,{enchant:swordProp.enchant||0,hands:swordProp.hands!==false,t});
  }
 
  // Glasses glint & terminal bubble on taunt!

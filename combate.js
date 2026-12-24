@@ -157,6 +157,7 @@ function updateFighter(f,b,dt){
  if(ready&&!f.cpuCharge&&f.queue.length&&(!f.guard||[13,14,2].includes(f.queue[0].n))){
  const q=f.queue.shift(),n=q.n;
  f.guard=false;
+ if(!f.ground&&(n===4||n===5)&&down&&q.a&&q.a.zone==='near')q.a={...q.a,zone:'down'};
  const aerial=hasCustomAir(f.p)&&!f.ground&&(n===4||n===5)&&(cpu||f.p.id===10||f.p.id===11||q.a.zone!=="near");
  if(q.a&&n!==2&&!aerial)f.face=q.a.dir;
  if(f.carrying&&n!==2){
