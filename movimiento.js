@@ -54,7 +54,7 @@ function advanceSteps(f,travel){
  if(f.p.id===5||!f.ground||f.move||f.stun||f.pharma||!travel)return;
  // Backpedal when the player aims behind the direction of travel.
  const running=Math.abs(f.stride)>.8;
- const cycle=(running?[176,182,156,137,148,160,130,148,150,144,167,135,155,158]:[133,137,105,107,113,130,102,120,115,112,123,95,118,120])[f.p.id]||140;
+ const cycle=(running?[176,182,156,137,148,160,130,148,150,144,167,135,155,158,178]:[133,137,105,107,113,130,102,120,115,112,123,95,118,120,136])[f.p.id]||140;
  f.walk=(f.walk+travel*f.face/cycle+1)%1
 }
 function dust(f,n){
@@ -63,9 +63,9 @@ function dust(f,n){
 function groundAttack(f,a,charge,dash){
  if(!dash)return beginHeavy(f,a,saturate(charge||0));
  const id=f.p.id;
- f.move={name:'cross',time:0,duration:[.31,.41,.29,.46,.43,.36,.4,.45,.37,.38,.32,.34,.35,.34][id],style:'dash',
- damage:[11,13,10,12,12,12,14,15,12,13,11,11,12,12][id],launch:true,lift:170};
- f.chain=0;f.duck=false;f.land=0;f.vx=f.face*[690,630,680,510,535,625,575,550,620,605,740,672,635,650][id];
+ f.move={name:'cross',time:0,duration:[.31,.41,.29,.46,.43,.36,.4,.45,.37,.38,.32,.34,.35,.34,.35][id],style:'dash',
+ damage:[11,13,10,12,12,12,14,15,12,13,11,11,12,12,13][id],launch:true,lift:170};
+ f.chain=0;f.duck=false;f.land=0;f.vx=f.face*[690,630,680,510,535,625,575,550,620,605,740,672,635,650,670][id];
  dust(f,6);sound('whizz')
 }
 function actionSprite(p,x,y,scale,dir,pose,a,t,flash,buffed,f){

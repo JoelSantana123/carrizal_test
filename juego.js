@@ -1,7 +1,11 @@
 'use strict';
 let page='home',cursor=0,mode='cpu',choices=[0,1],picking=0,age=0,now=0,homePair=null;
 let moyaUnlocked=false,randomSecretHits=0,moyaUnlockAt=-9;
-const selectableCount=()=>moyaUnlocked?roster.length:roster.length-1;
+const isFighterVisible=id=>id!==13||moyaUnlocked;
+const visibleIds=()=>roster.map(p=>p.id).filter(isFighterVisible);
+const selectableCount=()=>visibleIds().length;
+const visibleIdAt=idx=>{const ids=visibleIds();return ids[idx]??ids[0]??0};
+const visiblePosOf=id=>{const i=visibleIds().indexOf(id);return i>=0?i:0};
 function triggerRandomSecret(){
  if(moyaUnlocked)return false;
  randomSecretHits++;
@@ -13,8 +17,7 @@ function triggerRandomSecret(){
  return false
 }
 function rollHome(){
- const count=selectableCount();
- const pool=Array.from({length:count},(_,i)=>i);
+ const pool=visibleIds();
  const a=pool.splice(Math.floor(Math.random()*pool.length),1)[0];
  const b=pool[Math.floor(Math.random()*pool.length)]??a;
  homePair=[a,b];
@@ -59,8 +62,8 @@ function list(){
  case 'settings':return ['Sonido '+(enabled?'ON':'OFF'),'Vibración '+(vibeOn?'ON':'OFF'),'Controles','Configurar mando','Pantalla completa','Música '+musicLevel*25+'%','Volver'];
  case 'padconfig':return typeof padConfigRows==='function'?padConfigRows():[];
  case 'stage':return stageNames;
- case 'select':return [...roster.slice(0,selectableCount()).map(p=>p.name),'?'];
- case 'gallery':return roster.slice(0,selectableCount()).map(p=>p.name);
+ case 'select':return [...visibleIds().map(id=>roster[id].name),'?'];
+ case 'gallery':return visibleIds().map(id=>roster[id].name);
  case 'exit':return ['Volver al juego'];
  default:return []
  }
@@ -122,7 +125,7 @@ function back(){
   else change('home',mode==='training'?1:0)
  }
  else if(page==='vs')change('stage',stage);
- else if(page==='stage')change('select',choices[picking]);
+ else if(page==='stage')change('select',visiblePosOf(choices[picking]));
  else change('home',page==='settings'?3:page==='gallery'?2:0)
 }
 window.addEventListener('keydown',e=>{
@@ -148,7 +151,7 @@ window.addEventListener('keydown',e=>{
  if(page==='settings'&&cursor===5&&['ArrowLeft','ArrowRight'].includes(k)){musicVolume(k==='ArrowLeft'?-1:1);return}
  if(page==='select'&&online()&&k==='KeyR'){onlineAction(selectableCount());return}
  if((page==='select'||page==='gallery')&&cursor<selectableCount()&&['KeyQ','KeyE','KeyZ','KeyC'].includes(k)){
-  stepPreviewSkin(cursor,k==='KeyQ'||k==='KeyZ'?-1:1);return
+  stepPreviewSkin(visibleIdAt(cursor),k==='KeyQ'||k==='KeyZ'?-1:1);return
  }
  if(page==='select'&&['KeyW','KeyS','ArrowUp','ArrowDown'].includes(k)&&typeof moveSelectCursor==='function'){
   moveSelectCursor(0,k==='KeyW'||k==='ArrowUp'?-1:1);return
@@ -180,7 +183,7 @@ screenGame.onpointerdown=e=>{
  if(e.button===2&&(page==='select'||page==='gallery')){
   const a=target(e);
   if(a&&a.n>=0&&a.n<selectableCount())cursor=a.n;
-  if(cursor<selectableCount())stepPreviewSkin(cursor,1);
+  if(cursor<selectableCount())stepPreviewSkin(visibleIdAt(cursor),1);
   return
  }
  if(e.button!==0)return;
@@ -188,9 +191,9 @@ screenGame.onpointerdown=e=>{
  if(a){
   if(a.action)a.action();
   else if(a.n===-1)back();
-  else if(a.n===-10)stepPreviewSkin(cursor,-1);
-  else if(a.n===-11)stepPreviewSkin(cursor,1);
-  else if(a.n<=-20)setPreviewSkin(cursor,-20-a.n);
+  else if(a.n===-10)stepPreviewSkin(visibleIdAt(cursor),-1);
+  else if(a.n===-11)stepPreviewSkin(visibleIdAt(cursor),1);
+  else if(a.n<=-20)setPreviewSkin(visibleIdAt(cursor),-20-a.n);
   else accept(a.n)
  }
 };
@@ -264,15 +267,16 @@ function drawSkinBar(who,x,y,col){
 function galleryScreen(t){
  const col=gold;
  backdrop(t);rect(ctx,0,0,640,336,'#13173c66');banner('GALERÍA',15);
- const nVis=selectableCount(),who=cursor>=nVis?null:roster[cursor];
+ const ids=visibleIds(),nVis=ids.length,who=cursor>=nVis?null:roster[ids[cursor]];
  const names=list(),bw=51;
  names.forEach((v,i)=>{
+ const fid=ids[i];
  const cols=Math.ceil(names.length/2),row=Number(i>=cols),count=row?names.length-cols:cols;
  const x=320+(i-row*cols-(count-1)/2)*Math.min(52,304/cols),y=53+row*57,sel=i===cursor;
  rect(ctx,x-25,y,bw,55,ink);rect(ctx,x-23,y+2,bw-4,51,sel?col:'#474865');
- if(i<nVis)portrait(roster[i],x-20,y+4,40,37,previewSkins[i]);
+ if(i<nVis)portrait(roster[fid],x-20,y+4,40,37,previewSkins[fid]);
  else label('?',x,y+9,4,sel?ink:paper,'center',2);
- label(i===nVis?'AZAR':(roster[i].short||v),x,y+43,1,sel?ink:paper);
+ label(i===nVis?'AZAR':(roster[fid].short||v),x,y+43,1,sel?ink:paper);
  targets.push({x:x-25,y,w:bw,h:55,n:i})
  });
  if(who){

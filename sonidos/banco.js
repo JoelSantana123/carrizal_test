@@ -46,7 +46,8 @@ const heavySounds=[
  ['ramas','ramas','ramas'], ['relleno','relleno','relleno'],
  ['talon','talon','talon'], ['pico','alas','alas'],
  ['gancho','gancho','talon'],
- ['gancho','gancho','talon']
+ ['gancho','gancho','talon'],
+ ['cristal','cristal','cristal']
 ];
 const aerialSounds=[
  ['gancho','directo','talon','peso'], ['directo','padel','gancho','peso'],
@@ -56,7 +57,8 @@ const aerialSounds=[
  ['patada','patada','talon','crujido'], ['orejas','felpa','relleno','relleno'],
  ['talon','talon','talon','talon'], ['alas','pico','alas','peso'],
  ['plastico','patada','talon','peso'],
- ['patada','patada','talon','peso']
+ ['patada','patada','talon','peso'],
+ ['cristal','patada','talon','cristal']
 ];
 function hitSfx(f,m,damage,block,strong){
  if(block)return 'guardia';
@@ -132,6 +134,11 @@ function hitSfx(f,m,damage,block,strong){
   if(n==='gtaHub')return 'peso';
   if(n==='moyaKiss')return 'palmas';
   if(n==='lowKick'||n==='rise'||n==='rescue')return 'patada';
+  break;
+ case 14:
+  if(n==='jdCape'||n==='rise'||n==='ult')return 'cristal';
+  if(n==='cross'||n==='hook'||n==='lowKick'||n==='jdPearl')return 'patada';
+  if(n==='jdPrompt')return 'plastico';
   break;
  }
  if(n==='lowKick'||n==='sweep')return 'patada';

@@ -46,6 +46,8 @@ function moveTitle(f,a,charge=0){
  if(f.p.id===11&&a.zone==='down')return 'Picotazo bajo';
  if(f.p.id===12&&a.zone==='down')return 'Patada baja';
  if(f.p.id===13&&a.zone==='down')return 'Barrida rejilla';
+ if(f.p.id===14&&a.zone==='up')return 'Espada diamante';
+ if(f.p.id===14&&a.zone==='down')return 'Barrida larga';
  if(f.p.id===0&&a.zone==='down')return 'Flexión';
  if(f.p.id===1&&a.zone==='down')return 'Barrida';
  if(f.p.id===2&&a.zone==='down')return 'Coz baja';
@@ -166,8 +168,8 @@ function directional(f,b,q){
  const dash=a.zone==='side'&&a.axis===a.dir&&f.stride*a.dir>.8;
  if(f.p.id===10&&!air&&up&&n===4)return albaRise(f);
  if(!air&&down&&n===4){
-  const joelTilt=f.p.id===0,nalaTilt=f.p.id===2,carmenTilt=f.p.id===3,marucaTilt=f.p.id===4,leoTilt=f.p.id===5,litaTilt=f.p.id===6,robTilt=f.p.id===7,starTilt=f.p.id===8,plushTilt=f.p.id===9,albaTilt=f.p.id===10,flockTilt=f.p.id===11,belenTilt=f.p.id===12,moyaTilt=f.p.id===13;
-  if(belenTilt||moyaTilt){
+  const joelTilt=f.p.id===0,nalaTilt=f.p.id===2,carmenTilt=f.p.id===3,marucaTilt=f.p.id===4,leoTilt=f.p.id===5,litaTilt=f.p.id===6,robTilt=f.p.id===7,starTilt=f.p.id===8,plushTilt=f.p.id===9,albaTilt=f.p.id===10,flockTilt=f.p.id===11,belenTilt=f.p.id===12,moyaTilt=f.p.id===13,jdTilt=f.p.id===14;
+  if(belenTilt||moyaTilt||jdTilt){
    f.move={name:'lowKick',duration:.27,time:0,damage:7,launch:false,
     lift:235,stun:.32,knockback:.45,style:'low'};
    f.chain=0;f.duck=false;f.vx=a.dir*185;sound('swing');return

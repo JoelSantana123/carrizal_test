@@ -87,7 +87,7 @@ function brain(f,b,dt){
  if(d<(f.p.id===3&&f.crutch?128:84)&&Math.abs(f.y-b.y)<75){
  if(r<.17)f.block=.24;else if(r>.87&&f.ground&&!f.cd[3])use(10);else use(r<.49?4:5)
  }else if(f.ground&&r<(f.p.id===4?.58:.42)){
- const i=f.p.id===13?(d<165?0:r<.58?2:3):f.p.id===12?(d<195?0:r<.62?2:3):f.p.id===11?(d<155&&r<.35?3:b.stain||r<.5?0:2):f.p.id===10?(d<165?0:r<.52?2:3):f.p.id===9?(r<.52?0:2):f.p.id===8?(d>170&&!f.cd[2]&&r<.55?2:0):f.p.id===7?(r<.62?0:2):f.p.id===6?(d>120?2:0):f.p.id===5?(r<.68?0:2):f.p.id===4?(r<.36?0:r<.72?2:3):f.p.id===3?(r<.4?0:r<.78?2:3):f.p.id===2?(d<160&&r<.22?2:r<.5?0:3):f.p.id<=1?(f.damage>55&&r<.09?3:r<.24?2:0):(f.damage>55&&r<.09?2:r<.24?0:1);
+ const i=f.p.id===14?(d<130?3:d<220?0:2):f.p.id===13?(d<165?0:r<.58?2:3):f.p.id===12?(d<195?0:r<.62?2:3):f.p.id===11?(d<155&&r<.35?3:b.stain||r<.5?0:2):f.p.id===10?(d<165?0:r<.52?2:3):f.p.id===9?(r<.52?0:2):f.p.id===8?(d>170&&!f.cd[2]&&r<.55?2:0):f.p.id===7?(r<.62?0:2):f.p.id===6?(d>120?2:0):f.p.id===5?(r<.68?0:2):f.p.id===4?(r<.36?0:r<.72?2:3):f.p.id===3?(r<.4?0:r<.78?2:3):f.p.id===2?(d<160&&r<.22?2:r<.5?0:3):f.p.id<=1?(f.damage>55&&r<.09?3:r<.24?2:0):(f.damage>55&&r<.09?2:r<.24?0:1);
  if(!f.cd[i])use(7+i)
  }
 }
@@ -218,7 +218,7 @@ function updateFighter(f,b,dt){
   if(f.vy<0)f.ground=null;
   f.vx=cpu&&b?Math.sign(b.x-f.x)*260:0
  }
- const speed=recovering(f,11)||f.lag||f.move?.name==='dunk'?0:f.pharma>0?f.p.speed*1.35:spinning?f.p.speed*1.28:(f.move?.skill!=null||f.stun||f.guard||f.duck||f.move&&f.ground?0:f.p.speed*1.52*(f.cameraMode?.68:1)*(f.rush?1.23:1)*(f.slow?.38:1));
+ const speed=recovering(f,11)||recovering(f,14)||f.lag||f.move?.name==='dunk'?0:f.pharma>0?f.p.speed*1.35:spinning?f.p.speed*1.28:(f.move?.skill!=null||f.stun||f.guard||f.duck||f.move&&f.ground?0:f.p.speed*1.52*(f.cameraMode?.68:1)*(f.rush?1.23:1)*(f.slow?.38:1));
  const steer=f.carrying?.39:recovering(f,1)?.45:recovering(f,5)?.42:recovering(f,6)?.40:recovering(f,7)?.35:recovering(f,8)?.45:recovering(f,12)||recovering(f,13)?.42:recovering(f,0)?1.16:1;
  const charging=f.cpuCharge?saturate((elapsed-f.cpuCharge.start)/.93)+.001:!f.carrying&&!cpu&&ready&&f.ground&&!f.duck&&!f.guard&&curCharge;
  if(charging>=1&&!f.charged)sound("ready");f.charged=charging>=1;
@@ -234,7 +234,7 @@ function updateFighter(f,b,dt){
  }else{
  if(f.ground&&(f.x<f.ground[0]||f.x>f.ground[1]||f.vy<0)){f.ground=null;f.jumps=Math.min(f.jumps,1)}
  if(!f.ground){
- if(recovering(f,11)||f.move?.name==='gale'){/* Velocidad fijada por el vuelo. */}
+ if(recovering(f,11)||recovering(f,14)||f.move?.name==='gale'||jdHidden(f)){/* Velocidad fijada por el vuelo o teletransporte. */}
  else if(f.move?.name==='instaStone'&&f.move.stage===0)f.vy=Math.min(f.vy,20);
  else if(f.move?.name==='instaStone'&&f.move.stage===1)f.vy=880;
  else if(sumFloat)f.vy=down?360:Math.min(42,f.vy+1500*dt);
@@ -244,7 +244,7 @@ function updateFighter(f,b,dt){
  f.gliding=wantGlide;
  if(f.move?.name==='spring'&&!f.move.fired&&!down)f.vy=Math.min(f.vy,245);
  else if(wantGlide)f.vy=Math.min(f.vy,68);
- else if(down&&!recovering(f,11)&&!spinning&&!f.stun&&f.vy>0)f.vy=Math.max(625,f.vy);
+ else if(down&&!recovering(f,11)&&!recovering(f,14)&&!jdHidden(f)&&!spinning&&!f.stun&&f.vy>0)f.vy=Math.max(625,f.vy);
  f.y+=f.vy*dt; if(f.y< -224&&!f.stun&&f.vy<0)f.vy=0;
  for(const deck of [...plates.map(p=>p.deck).filter(Boolean),...decks]){
  const [left,right,h]=deck;
@@ -256,7 +256,7 @@ function updateFighter(f,b,dt){
   f.lag=f.p.id===9&&m.row===3?.22:f.p.id===2?([4,5,7,8][m.row]||5)/60*(m.hit?.72:1):f.p.id===4?([5,6,7,10][m.row]||6)/60*(m.hit?.72:1):f.p.id===5?([5,6,8,10][m.row]||6)/60*(m.hit?.72:1):f.p.id===6?([5,6,8,11][m.row]||6)/60*(m.hit?.72:1):f.p.id===7?([6,7,9,12][m.row]||7)/60*(m.hit?.72:1):f.p.id===8?([5,6,7,9][m.row]||6)/60*(m.hit?.72:1):f.p.id===12?([6,6,7,10][m.row]||6)/60*(m.hit?.72:1):f.p.id===0&&m.row===3?9/60*(m.hit?.72:1):([5,7,9,13][m.row]||6)/60*(m.hit?.72:1);
   f.move=null
  }
- if(recovering(f,11)){f.lag=.12;f.vx*=.2;f.move=null}
+ if(recovering(f,11)||recovering(f,14)){f.lag=.12;f.vx*=.2;f.move=null}
  if(recovering(f,0))f.move=null;
  if(f.vy>135){f.land=.12;dust(f,5)}
  f.jumpFX=0;
@@ -529,7 +529,7 @@ let cameraTime=0;
 function arena(t){
  ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.shadowBlur=0;
  if(stage===0)pier(t);else if(stage===2)vargasView(t);else if(stage===3)stadiumView(t);else if(stage===4)rooftopView(t);
- const visible=competitors();if(!visible.length)visible.push(...players);
+ const visible=competitors().filter(f=>!jdHidden(f));if(!visible.length)visible.push(...competitors());if(!visible.length)visible.push(...players);
  const dunking=visible.some(f=>f.move?.name==='dunk');
  // La casa mantiene el mismo encuadre incluso en extremos opuestos.
  const dt=Math.min(.06,Math.max(0,t-cameraTime));cameraTime=t;
@@ -554,7 +554,7 @@ function arena(t){
  ctx.save();cinematic(t);ctx.translate(320+(stage===1?0:shake*Math.sin(t*90)),camY+(stage===1?0:shake*Math.cos(t*115)));ctx.scale(zoom,zoom);ctx.translate(-camX,-300);
  if(stage===0||stage===3||stage===4)decks.forEach(drawDeck);else if(stage===2)vargasRock();drawPlates();
  for(const f of players){
- if(!f.lives)continue;
+ if(!f.lives||jdHidden(f))continue;
  const col=tint(f.i);
  if(f.climb){drawClimb(f,t);continue}
  if(f.ledge){
@@ -588,7 +588,7 @@ function arena(t){
  }
  const tagX=f.move?.name==='dunk'?f.x-54*f.face:f.x;
  if(f.stain)drawStain(f);
- const y=f.y-(f.p.id===11?(f.move?.name==='gale'?245:f.ground&&!f.move?120:162):f.p.id===10?(f.move?.name==='dunk'?97:156):f.p.id===9&&['cage','aerial0','rise','powerHit'].includes(f.pose)?212:f.carrying?309:recovering(f,1)?225:recovering(f,0)?195:f.p.id===2?134:f.p.id===1?184:175);
+ const y=f.y-(f.p.id===14?(recovering(f,14)?235:195):f.p.id===11?(f.move?.name==='gale'?245:f.ground&&!f.move?120:162):f.p.id===10?(f.move?.name==='dunk'?97:156):f.p.id===9&&['cage','aerial0','rise','powerHit'].includes(f.pose)?212:f.carrying?309:recovering(f,1)?225:recovering(f,0)?195:f.p.id===2?134:f.p.id===1?184:175);
  rect(ctx,tagX-23,y,46,22,ink);label(actor(f),tagX,y+4,2,col);
  for(let i=0;i<f.jumps;i++)rect(ctx,tagX-10+i*12,y+23,9,4,paper)
  }

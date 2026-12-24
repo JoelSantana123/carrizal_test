@@ -116,7 +116,7 @@ function syncPad(){
   };
   hint.textContent=locked.every(Boolean)?'Todo listo':(slotName(picking)==='TÚ'?'Elige a tu luchador':'Elige para '+slotName(picking));
   button(locked.every(Boolean)?'¡A luchar!':'Completar y luchar',quickFight);
-  button('Azar',()=>accept(roster.length));
+  button('Azar',()=>accept(selectableCount()));
   if(party()){
    button(formatNames[rules.format],()=>matchRule(0));
    button(rules.watch?'Solo CPU':'Jugar',()=>matchRule(1));
@@ -124,7 +124,7 @@ function syncPad(){
   }
   button(stageNames[stage],()=>matchRule(3));
   choices.forEach((v,i)=>button(slotName(i)+' · '+(locked[i]?roster[v].short||roster[v].name:'Elegir'),()=>editSlot(i)));
-  if(cursor<roster.length&&!locked.every(Boolean))button('Aspecto',()=>stepPreviewSkin(cursor,1));
+  if(cursor<selectableCount()&&!locked.every(Boolean))button('Aspecto',()=>stepPreviewSkin(visibleIdAt(cursor),1));
   button('Volver',back);return
  }
  const options=page==='vs'?['Empezar']:list();

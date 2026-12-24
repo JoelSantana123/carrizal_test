@@ -183,8 +183,8 @@ function syncFormatToHumans(){
   rules.format=need>=4?2:1; // auto-bump to 1v1v1 (3P) or FFA 4 (4P)
  }
  const count=groups().length;
- const nVis=selectableCount();
- while(choices.length<count)choices.push(choices.length%nVis);
+ const ids=visibleIds();
+ while(choices.length<count)choices.push(ids[choices.length%ids.length]);
  if(choices.length>count)choices=choices.slice(0,count);
  while(choiceSkins.length<count)choiceSkins.push(0);
  if(choiceSkins.length>count)choiceSkins=choiceSkins.slice(0,count);
@@ -630,17 +630,18 @@ function netChoose(){
  net.picked=Array.from({length:count},(_,i)=>!net.humans[i]);
  net.votes=Array.from({length:count},(_,i)=>!net.humans[i]);
  // Ensure default distinct picks for all slots (including CPUs!)
- const used=new Set(),nVis=selectableCount();
+ const used=new Set(),ids=visibleIds();
  choices=Array.from({length:count},(_,i)=>{
-  let id=choices[i]??(i%nVis);
-  if(id>=nVis&&!moyaUnlocked)id=i%nVis;
-  while(used.has(id))id=(id+1)%nVis;
+  let id=choices[i]??ids[i%ids.length];
+  if(!isFighterVisible(id))id=ids[i%ids.length];
+  let guard=0;
+  while(used.has(id)&&guard++<ids.length)id=ids[(ids.indexOf(id)+1)%ids.length];
   used.add(id);return id
  });
  choiceSkins=Array.from({length:count},(_,i)=>clampSkin(choices[i],choiceSkins[i]||0));
  picking=mine();
  if(!net.side)broadcastLobby({page:'select'});
- change('select',choices[mine()]||0)
+ change('select',visiblePosOf(choices[mine()]??0))
 }
 
 function picked(i,id,skin=0){
@@ -685,15 +686,15 @@ function pauseOnline(on){
 
 function onlineAction(n){
  if(page==='select'){
-  const nVis=selectableCount();
+  const ids=visibleIds(),nVis=ids.length;
   const isRand=n===nVis;
   if(isRand&&triggerRandomSecret()){
    net.picked[mine()]=false;
    if(net.side)netSend({k:'unpick'});else broadcastLobby({page:'select'});
-   cursor=13;return
+   cursor=visiblePosOf(13);return
   }
   if(net.picked[mine()]){sound('nav');return}
-  const id=isRand?Math.floor(Math.random()*selectableCount()):Math.min(selectableCount()-1,n);
+  const id=isRand?ids[Math.floor(Math.random()*ids.length)]:ids[Math.min(nVis-1,Math.max(0,n))];
   const skin=isRand?Math.floor(Math.random()*skinCount(id)):(previewSkins[id]||0);
   if(net.side){
    choices[mine()]=id;choiceSkins[mine()]=skin;net.picked[mine()]=true;
@@ -730,8 +731,8 @@ function backOnline(){
   return
  }
  if(page==='waiting'){
-  if(!net.side){net.picked[0]=false;broadcastLobby({page:'select'});change('select',choices[0]||0)}
-  else{netSend({k:'unpick'});change('select',choices[mine()]||0)}
+  if(!net.side){net.picked[0]=false;broadcastLobby({page:'select'});change('select',visiblePosOf(choices[0]||0))}
+  else{netSend({k:'unpick'});change('select',visiblePosOf(choices[mine()]||0))}
   return
  }
  if(page==='ko'){onlineAction(1);return}
@@ -865,7 +866,7 @@ function applyLobbyGuest(m){
   return
  }
  if(page==='padconfig'||page==='controls')return;
- if(m.page==='select'&&page!=='select')change('select',choices[mine()]||0);
+ if(m.page==='select'&&page!=='select')change('select',visiblePosOf(choices[mine()]||0));
  else if(m.page==='stage'&&page!=='waiting'){net.status='EL ANFITRION ELIGE ESCENARIO...';change('waiting')}
  else if(m.page==='room'&&page!=='room'){
   net.status='SALA '+net.code+' ('+onlineHumanCount()+'/4 CONECTADOS)';

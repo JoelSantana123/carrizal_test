@@ -15,7 +15,8 @@ const heavyBook=[
  [['Zancada',83,14,32,5,8,14],['Patada alta',138,13,81,5,10,15],['Barrida',84,13,29,6,9,15]],
  [['Pico largo',96,14,32,5,8,15],['Despegue',132,13,83,5,10,14],['Rasante',89,13,25,6,9,15]],
  [['Reseña 5★',102,15,34,6,8,15],['Plano Picado',176,14,82,6,10,14],['Corte Bajo',98,14,26,7,9,15]],
- [['Patineteazo',106,15,34,6,8,15],['Salto Conejo',172,14,82,6,10,14],['Taconazo',100,14,26,7,9,15]]
+ [['Patineteazo',106,15,34,6,8,15],['Salto Conejo',172,14,82,6,10,14],['Taconazo',100,14,26,7,9,15]],
+ [['Tajo Diamante',138,16,33,7,9,16],['Corte Ender',188,15,82,6,10,15],['Barrido Diamante',126,15,27,7,9,16]]
 ];
 const heavyImages=['personajes/potencialado.png','personajes/potenciaalta.png','personajes/potenciabaja.png','personajes/potenciacarga.png'].map(src=>{let img=new Image();img.src=src;return img});
 // Límites, pivote horizontal y altura dibujada. La línea de apoyo se mantiene al cambiar de celda.
@@ -49,9 +50,9 @@ function beginHeavy(f,a,c){
 function driveHeavy(f,m){
  if(m.time<m.start||m.swung)return;
  m.swung=true;
- f.vx=f.face*([410,355,620,260,285,385,285,312,300,340,450,390,375,385][f.p.id]*(m.k===0?1:m.k===2?.21:.07))*(.8+.35*m.charge);
+ f.vx=f.face*([410,355,620,260,285,385,285,312,300,340,450,390,375,385,395][f.p.id]*(m.k===0?1:m.k===2?.21:.07))*(.8+.35*m.charge);
  if(f.p.id===9)f.vx=f.face*[1,.45,.72][m.k]*(300+300*m.charge);
- dust(f,5+Math.round(6*m.charge));sound(['swing','whizz','bark','swing','whizz','whizz','swing','swing','crujido','roce','whizz','whizz','whizz','whizz'][f.p.id]);
+ dust(f,5+Math.round(6*m.charge));sound(['swing','whizz','bark','swing','whizz','whizz','swing','swing','crujido','roce','whizz','whizz','whizz','whizz','cut'][f.p.id]);
 
 }
 function heavyShape(f,m){
@@ -61,11 +62,11 @@ function heavyShape(f,m){
  const add=(x,h,rad,tip=false)=>zones.push({x:f.x+f.face*x,y:f.y-h,r:rad,tip});
  if(k===1){
   const swing=[1,4,5].includes(id);
-  const x=swing?Math.sin((.5-u)*2.65)*88:[28,0,17,19,0,0,26,10,27,20,29,14,24,24][id];
+  const x=swing?Math.sin((.5-u)*2.65)*88:[28,0,17,19,0,0,26,10,27,20,29,14,24,24,22][id];
   const h=r-(swing?Math.abs(x)*.55:9);
   add(x*.5,h-52,39);add(x,h,30,true)
  }else if(k===0){
-  const h=[90,95,67,86,66,92,92,90,81,56,71,55,82,84][id];
+  const h=[90,95,67,86,66,92,92,90,81,56,71,55,82,84,92][id];
   add(r*.42,h-12,32);add(r*.73,h,27);add(r,h,id===4?36:20,true)
  }else{
   add(r*.42,27,32);add(r*.77,24,27);add(r,22,22,true);
@@ -88,7 +89,7 @@ function heavySprite(f,x,y,scale,dir,t){
  const c=hold?f.phase:m.charge,h=f.p.scale2||140;
  const u=hold?-1:(m.time-m.start)/m.active;
  const tail=hold?0:saturate((m.time-m.start-m.active)/(m.duration-m.start-m.active));
- const col=['#ffe486','#71dbff','#ffb478','#f6a1e2','#89dbff','#ff9e59','#e6fb77','#ff825e','#83ffad','#85dfff','#ff9e66','#8ce6ff','#00e054','#ff44aa'][id]||'#ffe486';
+ const col=['#ffe486','#71dbff','#ffb478','#f6a1e2','#89dbff','#ff9e59','#e6fb77','#ff825e','#83ffad','#85dfff','#ff9e66','#8ce6ff','#00e054','#ff44aa','#4ef3ff'][id]||'#ffe486';
  ctx.save();ctx.translate(x,y);ctx.scale(dir*(scale===2?1:scale/h),scale===2?1:scale/h);
  const basic=(pose,a)=>drawPose(f.p,0,0,2,1,pose,a,t,false,false,f);
  if(hold||u<0){
@@ -142,7 +143,7 @@ function heavySprite(f,x,y,scale,dir,t){
     ctx.beginPath();ctx.arc(0,-m.range+90,116-j*5,-.36-a*2.4,-.36-a*2.4+1.1);ctx.stroke()
    }
   }else{
-   const cy=k===2?-18:-[90,95,67,86,66,92,92,90,81,56,71,55,82,84][id];
+   const cy=k===2?-18:-[90,95,67,86,66,92,92,90,81,56,71,55,82,84,92][id];
    for(const j of [-1,1]){
     const off=k===2?15:24;
     line(ctx,m.range*.65+a*12,cy+j*off,m.range+10,cy+j*off*.87,col,3);
@@ -162,6 +163,12 @@ function basicShapes(f,m){
  const id=f.p.id,reach=id===3?(f.crutch?134:52):id===1&&m.name==='hook'?102:65+f.p.reach;
  const ball=(x,y,r)=>({x:f.x+x*f.face,y:f.y-y,r});
  const p=(f.phase-.23)/.45;
+ if(id===14){
+  if(m.style==='rise')return [ball(28,88,42),ball(50-32*p,134+54*p,44)];
+  if(m.name==='cross'&&m.style!=='dash')return [ball(36,82,30),ball(76,84,30),ball(106,86,28)];
+  if(m.name==='hook')return [ball(38,88,30),ball(80,104,32),ball(114,114,30)];
+  if(m.style==='low')return [ball(34,26,28),ball(72,24,28),ball(102,22,26)]
+ }
  if(id===10){
   if(m.name==='hook')return [];
   if(m.name==='rise')return [ball(22,76,32),ball(39,118,30)];

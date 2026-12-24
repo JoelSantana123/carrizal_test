@@ -126,6 +126,13 @@ const SKINS=[
   {name:'Neón',sw:['#5ee5fe','#c47dff'],hue:195,tint:[86,220,255],amt:.28},
   {name:'GTA Hub',sw:['#6d4aff','#2c5cff'],hue:245,tint:[105,82,245],amt:.32},
   {name:'Dorado',sw:['#ffd338','#ff6924'],hue:42,tint:[250,198,52],amt:.30}
+ ],
+ // 14 José Daniel
+ [
+  {name:'Original',sw:['#1f2a44','#4ef3ff']},
+  {name:'Claude',sw:['#d97757','#2b211e'],hue:18,tint:[217,119,87],amt:.34},
+  {name:'Netherite',sw:['#3b3544','#b46bff'],hue:275,tint:[145,92,235],amt:.30},
+  {name:'Esmeralda',sw:['#1c6e46','#5ef278'],hue:135,tint:[46,204,113],amt:.32}
  ]
 ];
 
@@ -258,6 +265,8 @@ function prewarmMatchSkins(){
     list.push(belenSheets[0],belenSheets[1]);
    }else if(id===13&&typeof moyaSheets!=='undefined'){
     list.push(moyaSheets[0]);
+   }else if(id===14&&typeof jdSheets!=='undefined'){
+    list.push(jdSheets[0],jdSheets[1]);
    }
    for(const img of list)if(img?.naturalWidth)skinSheet(img,id);
   });

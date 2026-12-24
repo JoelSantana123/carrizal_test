@@ -1,5 +1,5 @@
 'use strict';
-const rescueNames=['Cuaderno','Remate','Papelera','Almohada','Paño','Trago','Ascenso','Impulso','Brote','Taburete','Mate','Planeo','Carlo','Forzudos'];
+const rescueNames=['Cuaderno','Remate','Papelera','Almohada','Paño','Trago','Ascenso','Impulso','Brote','Taburete','Mate','Planeo','Carlo','Forzudos','Claude Code'];
 const rescueSheet=new Image();
 rescueSheet.src='personajes/rescates.png';
 const rescueCells=[
@@ -12,6 +12,7 @@ function startRescue(f,axis){
  if(!f.rescue){notice(f,'ATERRIZA PRIMERO',.45);return}
  const id=f.p.id;
  f.rescue=false;f.chain=0;f.duck=false;
+ if(id===14)return jdRescue(f,axis);
  if(id===13)return moyaRescue(f,axis);
  if(id===12)return belenRescue(f,axis);
  if(id===11){
@@ -34,6 +35,7 @@ function startRescue(f,axis){
 }
 function updateRescue(f,b,axis,down,dt){
  const m=f.move,t=m.time;
+ if(f.p.id===14)return jdUpdateRescue(f,b,axis,down,dt);
  if(f.p.id===11){
   return steerFlock(f,m,axis,down,dt)
  }

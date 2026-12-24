@@ -54,7 +54,7 @@ function lineup(t){
   oval(ctx,x,253,57,6,'#16193199');
   fighter(roster[id],x,253,page==='ko'?85:142,i<choices.length/2?1:-1,'idle',0,t+i,false,false,null,choiceSkins[i]||0);
   plaque(x,261,142,page==='ko'?52:45,ink,c);
-  label(id===10?roster[id].short:roster[id].name,x,268,2,paper,'center',1);
+  label(id===10||id===14?roster[id].short:roster[id].name,x,268,2,paper,'center',1);
   label(slotName(i)+(teams()?' / '+teamName(i):'')+(page==='ko'?' / '+(players[i].lives||'KO'):''),x,289,1,c);
   if(page==='ko'&&players[i]?.stats)label('KO '+(players[i].stats.kos||0)+' / '+(players[i].stats.dmg||0)+'% / C'+(players[i].stats.maxCombo||0),x,301,1,paper)
  })

@@ -1,6 +1,6 @@
 'use strict';
 let blows=[],finish=null;
-const bodyWidth=f=>[21,26,27,23,24,23,26,31,22,32,19,29,22,23][f.p.id];
+const bodyWidth=f=>[21,26,27,23,24,23,26,31,22,32,19,29,22,23,24][f.p.id];
 function stopPair(f,b,frames){
  const seconds=frames/60;
  for(const p of [f,b])p.stop=Math.max(p.stop||0,seconds)

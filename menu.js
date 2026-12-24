@@ -1,6 +1,6 @@
 'use strict';
 const menuRed='#ff4b3e',menuGold='#ffd338',menuBlue='#4edbfb';
-const menuColors=['#ed5343','#6c59cb','#118876','#c35685','#427ad4','#dd661a','#9d51b8','#24817c','#ca3954','#398ad9','#614bb9','#167d99','#2b6e8c','#d93f94'];
+const menuColors=['#ed5343','#6c59cb','#118876','#c35685','#427ad4','#dd661a','#9d51b8','#24817c','#ca3954','#398ad9','#614bb9','#167d99','#2b6e8c','#d93f94','#266894'];
 function menuShape(color,...points){
  ctx.beginPath();
  for(let i=0;i<points.length;i+=2)ctx.lineTo(points[i],points[i+1]);
@@ -29,7 +29,7 @@ function menuSound(x,y){
 function titleMenu(t){
  menuPanel(0,0,640,360,'#213365','#090e27');
  const cycle=Math.floor(age/8)%5;
- const trio=[[0,10,9],[7,2,8],[1,11,4],[5,3,6],moyaUnlocked?[12,13,0]:[12,0,1]][cycle];
+ const trio=[[0,10,9],[7,2,8],[1,11,4],[5,3,6],moyaUnlocked?[12,13,14]:[12,14,0]][cycle];
  for(let i=0;i<3;i++){
   const id=trio[i],x=311+i*112;
   ctx.save();
@@ -42,7 +42,7 @@ function titleMenu(t){
   const [cx,cy,height]=[
    [423,425,373],[407,425,373],[386,323,295],[485,425,373],
    [628,409,341],[405,425,373],[633,413,346],[394,425,373],
-   [590,423,330],[614,365,293],[480,393,378],[462,295,352],[408,425,368],[410,425,368]
+   [590,423,330],[614,365,293],[480,393,378],[462,295,352],[408,425,368],[410,425,368],[412,425,382]
   ][id];
   fighter(roster[id],cx,cy,height,i===1?1:-1,'idle',0,t+i);
   menuPanel(x-40,212,210,129,'#0c112500','#090e27');
@@ -74,7 +74,7 @@ function openMatch(keep=false){
  mode='party';picking=0;
  choices=groups().map((_,i)=>keep?choices[i]??i:i);
  choiceSkins=choices.map((_,i)=>keep?choiceSkins[i]||0:0);
- locked=choices.map(()=>keep);change('select',choices[0])
+ locked=choices.map(()=>keep);change('select',visiblePosOf(choices[0]))
 }
 function matchRule(i,step=1){
  if(i===3)stage=(stage+step+stageNames.length)%stageNames.length;
@@ -99,25 +99,25 @@ function matchRule(i,step=1){
  sound('nav');syncPad()
 }
 function editSlot(i){
- picking=i;locked[i]=false;cursor=choices[i];previewSkins[cursor]=choiceSkins[i];syncPad();sound('nav')
+ picking=i;locked[i]=false;cursor=visiblePosOf(choices[i]);previewSkins[choices[i]]=choiceSkins[i];syncPad();sound('nav')
 }
 function pickLocal(n,fromUser=true){
- const nVis=selectableCount();
+ const ids=visibleIds(),nVis=ids.length;
  const random=n===nVis;
  if(random&&fromUser&&triggerRandomSecret()){
   if(locked.every(Boolean))locked[picking]=false;
-  cursor=13;
+  cursor=visiblePosOf(13);
   syncPad();return
  }
  if(locked.every(Boolean))locked[picking]=false;
- const pool=roster.slice(0,selectableCount()).filter(p=>!choices.some((id,i)=>locked[i]&&id===p.id));
- const id=random?pool[Math.floor(Math.random()*pool.length)].id:Math.min(selectableCount()-1,n);
+ const pool=ids.map(id=>roster[id]).filter(p=>!choices.some((id,i)=>locked[i]&&id===p.id));
+ const id=random?pool[Math.floor(Math.random()*pool.length)].id:ids[Math.min(nVis-1,Math.max(0,n))];
  choices[picking]=id;
  choiceSkins[picking]=random?autoDistinctSkin(id,Math.floor(Math.random()*skinCount(id)),picking):clampSkin(id,previewSkins[id]);
  locked[picking]=true;
  const next=locked.indexOf(false);
- if(next!==-1){picking=next;cursor=choices[next]}
- else cursor=id;
+ if(next!==-1){picking=next;cursor=visiblePosOf(choices[next])}
+ else cursor=visiblePosOf(id);
  syncPad()
 }
 function quickFight(){
@@ -166,7 +166,7 @@ function battleSelect(t){
  const netPlay=online(),active=netPlay?mine():picking,ready=!netPlay&&locked.every(Boolean);
  const colors=[menuGold,menuBlue,'#ff8ed4','#9aff94'];
  const color=i=>(party()||netPlay)?tint(i):colors[i];
- const nVis=selectableCount(),who=cursor<nVis?roster[cursor]:null;
+ const ids=visibleIds(),nVis=ids.length,who=cursor<nVis?roster[ids[cursor]]:null;
  const count=choices.length;
  menuPanel(0,0,640,360,'#213367','#090e23');
  menuShape('#101833',0,0,640,0,640,44,0,44);
@@ -195,26 +195,26 @@ function battleSelect(t){
  }
  const cols=Math.ceil(nVis/2),cw=564/cols;
  const card=i=>{
-  const selected=cursor===i,c=color(active),az=i===nVis;
+  const selected=cursor===i,c=color(active),az=i===nVis,fid=az?-1:ids[i];
   const x=12+(az?564:i%cols*cw),y=51+(az?0:Math.floor(i/cols)*73),w=az?52:cw-3,h=az?143:70;
   const border=selected?c:ink;
   rect(ctx,x-2,y-2,w+4,h+4,border);
   menuClip(x,y,w,h);
-  menuPanel(x,y,w,h,az?'#505b92':menuColors[i%menuColors.length],'#141931');
+  menuPanel(x,y,w,h,az?'#505b92':menuColors[fid%menuColors.length],'#141931');
   menuShape('#ffffff21',x,y,x+w*.7,y,x+w*.22,y+h,x,y+h);
   if(az)menuText('?',x+w/2,y+61,48,paper,'center');
   else{
    const size=selected?70+Math.sin(t*4):64;
    ctx.imageSmoothingEnabled=true;
-   portrait(roster[i],x+w/2-size*.55,y+1,size*1.1,size,previewSkins[i]);
+   portrait(roster[fid],x+w/2-size*.55,y+1,size*1.1,size,previewSkins[fid]);
    label(String(i+1).padStart(2,'0'),x+5,y+5,1,paper,'left',1);
    if(!netPlay)choices.forEach((v,j)=>{
-    if(v!==i||!locked[j])return;
+    if(v!==fid||!locked[j])return;
     rect(ctx,x+w-17,y+2+j*13,15,12,color(j));label(j+1,x+w-10,y+5+j*13,1,ink)
    })
   }
   rect(ctx,x,y+h-15,w,15,selected?c:'#0b102ae8');
-  menuText(az?'Azar':roster[i].short||roster[i].name,x+w/2,y+h-7,12,selected?ink:paper,'center',w-6);
+  menuText(az?'Azar':roster[fid].short||roster[fid].name,x+w/2,y+h-7,12,selected?ink:paper,'center',w-6);
   ctx.restore();targets.push({x,y,w,h,n:i})
  };
  for(let i=0;i<=nVis;i++)if(i!==cursor)card(i);
@@ -225,7 +225,7 @@ function battleSelect(t){
   const chosen=netPlay?!!net.picked[i]:locked[i];
   const focus=i===active&&(!netPlay?!ready:!chosen);
   const p=chosen?roster[choices[i]]:focus?who:null;
-  const skin=chosen?choiceSkins[i]:previewSkins[cursor];
+  const skin=chosen?choiceSkins[i]:(who?previewSkins[who.id]:0);
   rect(ctx,x,202,w,99,focus?c:ink);
   menuClip(x+2,204,w-4,95);
   menuPanel(x,203,w,98,chosen||focus?c+'77':'#273253','#141933');
@@ -243,7 +243,7 @@ function battleSelect(t){
   ctx.restore();
   if(!netPlay)menuAction(x,202,w,99,()=>editSlot(i));
   else if(isBot&&!net.side)menuAction(x,202,w,99,()=>{
-   choices[i]=(choices[i]+1)%selectableCount();choiceSkins[i]=0;sound('nav');broadcastLobby({page:'select'})
+   choices[i]=ids[(visiblePosOf(choices[i])+1)%ids.length];choiceSkins[i]=0;sound('nav');broadcastLobby({page:'select'})
   })
  }
  if(now-moyaUnlockAt<2.8){

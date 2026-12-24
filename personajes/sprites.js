@@ -1,5 +1,5 @@
 'use strict';
-const roster=[joel,carlo,nala,carmen,maruca,leandro,lita,roberto,estrella,muneco,alba,palomas,belen,moya];
+const roster=[joel,carlo,nala,carmen,maruca,leandro,lita,roberto,estrella,muneco,alba,palomas,belen,moya,joseDaniel];
 const sheets=['personajes/joel.png','personajes/carlo.png','personajes/santana.png','personajes/padel.png','personajes/nala.png','personajes/galleta.png','personajes/carmen.png','personajes/farmacia.png','personajes/maruca.png','personajes/puzle.png'].map(src=>{
  const img=new Image();img.src=src;return img
 });
@@ -35,6 +35,7 @@ function frameIndex(p,pose,a,t,f){
 function fighter(p,x,y,scale,dir,pose='idle',phase=0,t=0,flash=false,buffed=false,f=null,skin=null){
  const prevSkin=_drawSkin;_drawSkin=skin??f?.skin??0;
  try{
+ if(p.id===14)return jdSprite(x,y,scale,dir,pose,phase,t,flash,f);
  if(p.id===13)return moyaSprite(x,y,scale,dir,pose,phase,t,flash,f);
  if(p.id===12)return belenSprite(x,y,scale,dir,pose,phase,t,flash,f);
  if(p.id===11)return flockSprite(x,y,scale,dir,pose,phase,t,flash,f);
@@ -128,6 +129,7 @@ function baseFighter(p,x,y,scale,dir,pose,phase,t,flash,buffed,f){
 function portrait(p,x,y,w,h,skin=0){
  const prevSkin=_drawSkin;_drawSkin=skin||0;
  try{
+ if(p.id===14)return jdPortrait(x,y,w,h);
  if(p.id===13)return moyaPortrait(x,y,w,h);
  if(p.id===12)return belenPortrait(x,y,w,h);
  if(p.id===11)return flockPortrait(x,y,w,h);

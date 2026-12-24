@@ -186,6 +186,7 @@ function outside(f){
  return topKO||lateral>=1
 }
 function offscreen(f){
+ if(typeof jdHidden==='function'&&jdHidden(f))return;
  const px=320+(f.x-camX)*zoom,py=camY+(f.y-366)*zoom;
  if(px>=0&&px<=640&&py>=0&&py<=336)return;
  const progress=f.out,k=1-.23*progress,r=28*k+4;
