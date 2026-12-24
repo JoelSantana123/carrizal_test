@@ -559,9 +559,8 @@ function belenCast(f,b,m,a){
  if(m.name==='premiere'){
   if(m.stage===0&&a>=.24){
    m.stage=1;f.cameraMode=false;
+   // Only spawns a suegra hologram if the ultimate flash actually connects!
    shots.push({name:'cineFlash',owner:f,dir:f.face,x:f.x+f.face*62,y:f.y-92,vx:f.face*920,vy:0,time:0,ult:true});
-   // Also spawn a guaranteed CPU hologram lady + Letterboxd 5-star shower!
-   spawnBelenHolo(f,f.x+f.face*130,f.y,f.face,true);
    for(let i=0;i<5;i++){
     shots.push({name:'lbStar',owner:f,dir:f.face,x:f.x+f.face*(80+i*75),y:f.y-290-i*28,vx:f.face*120,vy:360,time:0,idx:i})
    }
@@ -620,15 +619,15 @@ function makeBelenHolo(owner,x,y,dir,ult=false){
  return {
   name:'cineHolo',owner,dir:dir||owner.face,
   x:hx,y:floor?floor[2]:mainY,vx:0,vy:0,ground:floor||null,
-  time:0,maxT:ult?9.5:8.0,state:'appear',st:0,atkCd:.28,jumpCd:.2,walk:0,
+  time:0,maxT:ult?4.4:3.4,state:'appear',st:0,atkCd:.28,jumpCd:.2,walk:0,
   hit:false,ult
  }
 }
 
 function spawnBelenHolo(owner,x,y,dir,ult=false,target=null){
  // Allow up to 2 simultaneous CPU-like hologram copies; retire the oldest if >2
- const active=shots.filter(s=>s.name==='cineHolo'&&s.owner===owner&&s.time<(s.maxT||8)-.65);
- if(active.length>=2)active[0].time=(active[0].maxT||8)-.64;
+ const active=shots.filter(s=>s.name==='cineHolo'&&s.owner===owner&&s.time<(s.maxT||3.4)-.65);
+ if(active.length>=2)active[0].time=(active[0].maxT||3.4)-.64;
  (target||shots).push(makeBelenHolo(owner,x,y,dir,ult));
  sound('heal');spray(x,y-64,18,['#4ff0ff','#b8fcff',paper])
 }
@@ -660,7 +659,7 @@ function belenShot(s,b,dt,spawn){
   return t<.62
  }
  if(s.name==='cineHolo'){
-  const maxT=s.maxT||8.0;
+  const maxT=s.maxT||3.4;
   if(t>=maxT)return false;
   s.st=(s.st||0)+dt;
   s.atkCd=Math.max(0,(s.atkCd||0)-dt);
@@ -777,7 +776,7 @@ function drawBelenShot(s){
  }
  if(s.name==='cineHolo'){
   const img=belenSheets[2];if(!img.naturalWidth)return;
-  const maxT=s.maxT||8.0;
+  const maxT=s.maxT||3.4;
   const idx=s.state==='appear'?0:s.state==='attack'?2:s.state==='wave'?3:1;
   const [sx,sy,w,ch,piv]=belenHoloCells[idx];
   const sRatio=img.naturalWidth/1024;
