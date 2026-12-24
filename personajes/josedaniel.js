@@ -16,7 +16,8 @@ const joseDaniel={
 
 const jdSheets=[
  'personajes/jdbase.png',
- 'personajes/jdextras.png'
+ 'personajes/jdextras.png',
+ 'personajes/jdanims.png'
 ].map(src=>{const i=new Image();i.src=src;return i});
 
 // Exact measured cells on 1024x1024 transparent atlases
@@ -28,6 +29,9 @@ const jdBaseCells=[
 ];
 const jdExtrasCells=[
  [103,25,342,463,248],[586,73,361,386,784],[48,583,416,337,237],[598,547,342,455,733]
+];
+const jdAnimsCells=[
+ [146,46,212,437,248],[609,51,315,437,763],[54,569,427,429,219],[634,542,272,446,759]
 ];
 
 function jdHidden(f){
@@ -93,8 +97,8 @@ function jdSprite(x,y,scale,dir,pose,a,t,flash,f){
   ctx.restore();return
  }
 
- let sheetIdx=0,cellIdx=0,dx=0,dy=0,tilt=0,sxScale=1,syScale=1,shearX=0;
- let heavyInfo=null,swordArc=null;
+ let sheetIdx=0,cellIdx=0,dx=0,dy=0,tilt=0,sxScale=1,syScale=1,shearX=0,scaleMul=1;
+ let heavyInfo=null,swordArc=null,kickArc=null,ghostTrail=false,handOrb=null,airRing=0;
 
  switch(pose){
  case 'idle':{
@@ -103,87 +107,231 @@ function jdSprite(x,y,scale,dir,pose,a,t,flash,f){
   const glasses=cycle>5.85&&cycle<6.5&&(!f||f.ground&&!f.stun&&!f.move);
   if(glasses){
    const u=Math.sin(Math.PI*(cycle-5.85)/.65);
-   cellIdx=15;syScale=1+.02*u;sxScale=1-.01*u;shearX=-.018*Math.sin(beat*.5);
+   cellIdx=15;syScale=1+.022*u;sxScale=1-.012*u;shearX=-.02*Math.sin(beat*.5);
   }else{
    cellIdx=0;
-   const breath=Math.sin(beat)*.022+Math.sin(beat*2)*.007;
-   const sway=Math.sin(beat*.5)*.034+Math.sin(beat+.6)*.01;
+   const breath=Math.sin(beat)*.024+Math.sin(beat*2)*.008;
+   const sway=Math.sin(beat*.5)*.038+Math.sin(beat+.6)*.012;
    syScale=1+breath;sxScale=1-breath*.5;shearX=-sway;
   }
   break
  }
- case 'walk':case 'run':{
-  const wStep=((Math.floor((a||0)*4)%4)+4)%4;
-  cellIdx=pose==='run'?[2,1,2,1][wStep]:[1,0,1,0][wStep];
-  dy=-Math.abs(Math.sin((a||0)*Math.PI*2))*(pose==='run'?6:3);
+ case 'walk':{
+  const ph=((a||0)%1+1)%1;
+  const wStep=Math.floor(ph*4)%4;
+  cellIdx=[1,0,1,2][wStep];
+  const stride=Math.sin(ph*Math.PI*2);
+  dy=-Math.abs(stride)*4.5;
+  shearX=.05+.045*stride;
+  syScale=1+.025*Math.abs(stride);
+  sxScale=1-.015*Math.abs(stride);
   break
  }
- case 'guard':case 'duck':case 'land':case 'brake':case 'evade':
-  cellIdx=3;if(pose==='evade')tilt=.18*Math.sin(Math.PI*a);break;
- case 'jab':{
+ case 'run':{
+  // Smooth 4-phase sprint alternating jdbase & jdanims opposite stride!
+  const ph=((a||0)%1+1)%1;
+  const wStep=Math.floor(ph*4)%4;
+  if(wStep===1){sheetIdx=2;cellIdx=1;scaleMul=1.01}
+  else{sheetIdx=0;cellIdx=[2,2,1,2][wStep]}
+  const stride=Math.sin(ph*Math.PI*2);
+  dy=-Math.abs(stride)*8.5-1.5;
+  shearX=.11+.055*stride;
+  tilt=.035*stride;
+  syScale=1+.035*Math.abs(stride);
+  sxScale=1-.02*Math.abs(stride);
+  break
+ }
+ case 'brake':
+  cellIdx=3;shearX=-.19;syScale=.93;sxScale=1.06;dx=-4;break;
+ case 'land':{
+  const q=1-saturate(a);
+  cellIdx=a<.65?3:0;
+  syScale=1-.17*q;sxScale=1+.15*q;dy=3*q;break
+ }
+ case 'guard':case 'duck':{
+  const br=Math.sin(t*5)*.015;
+  cellIdx=3;syScale=.95+br;sxScale=1.04-br*.6;break
+ }
+ case 'evade':{
   const p=Math.sin(Math.PI*saturate(a));
-  cellIdx=a<.16||a>.8?0:4;dx=8*p;sxScale=1+.04*p;break
+  cellIdx=3;tilt=.22*p;shearX=.16*p;dx=8*p;ghostTrail=p>.35;break
+ }
+ case 'jab':{
+  // 3-phase punch: coil -> snap jab + fist swoosh -> follow-through
+  if(a<.16){cellIdx=3;dx=-5*(a/.16);syScale=.95;sxScale=1.04;shearX=-.07}
+  else if(a<.76){
+   const u=(a-.16)/.60,p=Math.sin(Math.PI*u);
+   cellIdx=4;dx=12*p+3;sxScale=1+.07*p;syScale=1-.03*p;shearX=.08*p;
+   if(u<.65)kickArc={kind:'jab',u:u/.65,fade:1-u*.8}
+  }else{
+   const r=(a-.76)/.24;cellIdx=0;dx=4*(1-r);shearX=.05*(1-r)
+  }
+  break
  }
  case 'cross':case 'dashHit':{
-  // Long-legged front kick!
-  const p=Math.sin(Math.PI*saturate(a));
-  cellIdx=a<.15||a>.82?3:5;dx=14*p;sxScale=1+.07*p;break
+  // 1.90m long-legged front kick with crisp coil, kick swoosh & recovery!
+  if(a<.15){cellIdx=3;dx=-7*(a/.15);syScale=.92;sxScale=1.06;shearX=-.11}
+  else if(a<.78){
+   const u=(a-.15)/.63,p=Math.sin(Math.PI*u);
+   cellIdx=5;dx=18*p+4;dy=-3*p;sxScale=1+.10*p;syScale=1-.03*p;shearX=.09*p;
+   if(u<.72)kickArc={kind:'front',u:u/.72,fade:1-u*.75}
+  }else{
+   const r=(a-.78)/.22;cellIdx=3;dx=6*(1-r);syScale=.96+.04*r
+  }
+  break
  }
  case 'hook':{
-  // High long-legged kick!
-  const p=Math.sin(Math.PI*saturate(a));
-  cellIdx=a<.15||a>.82?3:6;dx=12*p;dy=-6*p;sxScale=1+.06*p;break
+  // High long-legged roundhouse kick with upward lift & curved swoosh arc!
+  if(a<.15){cellIdx=3;dx=-8*(a/.15);syScale=.90;sxScale=1.08;shearX=-.12}
+  else if(a<.80){
+   const u=(a-.15)/.65,p=Math.sin(Math.PI*u);
+   cellIdx=6;dx=15*p+3;dy=-11*p;sxScale=1+.08*p;syScale=1+.05*p;tilt=-.07*p;
+   if(u<.74)kickArc={kind:'high',u:u/.74,fade:1-u*.75}
+  }else{
+   const r=(a-.80)/.20;cellIdx=3;dx=5*(1-r);syScale=.95+.05*r
+  }
+  break
  }
  case 'rise':{
-  // Up Tilt: Minecraft Diamond Sword upward slash!
-  const p=Math.sin(Math.PI*saturate(a));
-  cellIdx=a<.15?3:a<.80?14:0;dy=-9*p;syScale=1+.06*p;
-  if(a>=.16&&a<=.76)swordArc={kind:'up',u:(a-.16)/.60,range:148};
+  // Up Tilt: Minecraft Diamond Sword sweeping upward slash!
+  if(a<.14){cellIdx=3;dy=4*(a/.14);syScale=.90;sxScale=1.07;shearX=-.10}
+  else if(a<.78){
+   const u=(a-.14)/.64,p=Math.sin(Math.PI*u);
+   cellIdx=14;dy=-13*p;dx=5*(u-.3);syScale=1+.08*p;tilt=(u-.45)*-.16;
+   swordArc={kind:'up',u,range:152,fade:1-u*.55}
+  }else{
+   const r=(a-.78)/.22;cellIdx=0;dy=-4*(1-r);tilt=-.06*(1-r)
+  }
   break
  }
  case 'lowKick':{
-  const p=Math.sin(Math.PI*saturate(a));
-  cellIdx=a<.14?3:a<.76?7:3;dx=12*p;sxScale=1+.06*p;break
+  // Long-legged ground sweep with crouch coil & ground trail!
+  if(a<.14){cellIdx=3;syScale=.88;sxScale=1.08;dx=-4}
+  else if(a<.76){
+   const u=(a-.14)/.62,p=Math.sin(Math.PI*u);
+   cellIdx=7;dx=16*p+4;syScale=.94+.04*p;sxScale=1+.09*p;
+   if(u<.72)kickArc={kind:'low',u:u/.72,fade:1-u*.75}
+  }else{
+   const r=(a-.76)/.24;cellIdx=3;dx=6*(1-r)
+  }
+  break
  }
- case 'jump':case 'doubleJump':case 'fall':
-  cellIdx=8;if(pose==='fall')tilt=.07;break;
- case 'aerial0':
-  cellIdx=a<.15?8:a<.80?14:8;dy=-8*Math.sin(Math.PI*a);
-  if(a>=.16&&a<=.76)swordArc={kind:'up',u:(a-.16)/.60,range:150};
-  break;
- case 'aerial1':case 'air':cellIdx=a<.16||a>.82?8:9;break;
- case 'aerial2':cellIdx=a<.16||a>.82?8:10;break;
- case 'aerial3':
-  cellIdx=a<.16||a>.82?8:13;tilt=.55*Math.sin(Math.PI*a);
-  if(a>=.18&&a<=.75)swordArc={kind:'down',u:(a-.18)/.57,range:118};
-  break;
- case 'hurt':cellIdx=11;break;
+ case 'jump':{
+  const riseV=f?saturate(-f.vy/460):.6;
+  cellIdx=8;syScale=1+.08*riseV;sxScale=1-.06*riseV;tilt=-.05*riseV;break
+ }
+ case 'doubleJump':{
+  // Dedicated energetic upward rebound leap + crisp air ring!
+  const q=saturate(a);
+  sheetIdx=2;cellIdx=3;scaleMul=1.01;
+  syScale=1+.11*(1-q);sxScale=1-.07*(1-q);
+  dy=-8*Math.sin(Math.PI*q);tilt=-.09*(1-q);
+  airRing=Math.max(.01,q);
+  break
+ }
+ case 'fall':{
+  const dropV=f?saturate((f.vy||0)/620):.4;
+  cellIdx=8;tilt=.08+.06*dropV;syScale=1+.05*dropV;sxScale=1-.04*dropV;break
+ }
+ case 'aerial0':{
+  if(a<.14){cellIdx=8;syScale=.92;sxScale=1.06}
+  else if(a<.80){
+   const u=(a-.14)/.66,p=Math.sin(Math.PI*u);
+   cellIdx=14;dy=-11*p;syScale=1+.08*p;tilt=(u-.45)*-.18;
+   swordArc={kind:'up',u,range:154,fade:1-u*.55}
+  }else{cellIdx=8}
+  break
+ }
+ case 'aerial1':case 'air':{
+  if(a<.15){cellIdx=8;dx=-6*(a/.15);tilt=-.08}
+  else if(a<.80){
+   const u=(a-.15)/.65,p=Math.sin(Math.PI*u);
+   cellIdx=9;dx=13*p;sxScale=1+.08*p;tilt=.06*p;
+   if(u<.72)kickArc={kind:'airF',u:u/.72,fade:1-u*.75}
+  }else{cellIdx=8}
+  break
+ }
+ case 'aerial2':{
+  if(a<.15){cellIdx=8;dx=6*(a/.15);tilt=.08}
+  else if(a<.80){
+   const u=(a-.15)/.65,p=Math.sin(Math.PI*u);
+   cellIdx=10;dx=-14*p;sxScale=1+.08*p;tilt=-.08*p;
+   if(u<.72)kickArc={kind:'airB',u:u/.72,fade:1-u*.75}
+  }else{cellIdx=8}
+  break
+ }
+ case 'aerial3':{
+  // Down Air: Downward Minecraft Diamond Sword Pogo Thrust -> Springs into Rebound Pose on hit!
+  const m=f?.move;
+  if(m?.bounced){
+   const rb=saturate((m.time-(m.bounceAt||0))/.24);
+   sheetIdx=2;cellIdx=3;scaleMul=1.02;
+   const pop=Math.sin(Math.PI*rb);
+   syScale=1+.14*(1-rb);sxScale=1-.09*(1-rb);
+   dy=-12*pop;tilt=-.12*(1-rb);
+   airRing=Math.max(.02,rb);
+   swordArc={kind:'pogoBounce',u:rb,range:76,fade:1-rb};
+  }else if(a<.13){
+   cellIdx=8;dy=-8*(a/.13);syScale=.90;sxScale=1.08;
+  }else if(a<.84){
+   const u=(a-.13)/.71,pump=Math.sin(Math.min(1,u*3.2)*Math.PI*.5);
+   sheetIdx=2;cellIdx=0;scaleMul=1.10;
+   dy=28+10*pump;syScale=1+.06*pump;sxScale=1-.04*pump;
+   swordArc={kind:'downThrust',u,range:112,fade:1-u*.35};
+  }else{
+   cellIdx=8;dy=8*(1-(a-.84)/.16)
+  }
+  break
+ }
+ case 'hurt':{
+  const j=Math.sin(t*58)*3.5;
+  cellIdx=11;dx=j;
+  tilt=f?Math.max(-.32,Math.min(.32,(f.vx||0)*dir*.0006)):.12;
+  syScale=.96;sxScale=1.04;break
+ }
  case 'hang':cellIdx=12;break;
- case 'jdPearl':cellIdx=a<.2?3:a<.78?4:0;dx=10*Math.sin(Math.PI*a);break;
- case 'jdPrompt':cellIdx=a<.2?3:a<.78?4:0;dx=6*Math.sin(Math.PI*a);break;
+ case 'jdPearl':case 'jdPrompt':{
+  // Dedicated athletic casting lunge pose (jdanims[2]) + glowing orb in hand during windup!
+  if(a<.26){
+   const w=a/.26;
+   sheetIdx=2;cellIdx=2;scaleMul=.99;
+   dx=-6*(1-w);syScale=.95+.04*w;shearX=-.06*(1-w);
+   handOrb={kind:pose==='jdPearl'?'pearl':'prompt',q:w}
+  }else if(a<.82){
+   const u=(a-.26)/.56,p=Math.sin(Math.PI*u);
+   sheetIdx=2;cellIdx=2;scaleMul=.99;
+   dx=14*p+4;sxScale=1+.08*p;shearX=.09*p;
+  }else{
+   const r=(a-.82)/.18;cellIdx=0;dx=5*(1-r)
+  }
+  break
+ }
  case 'jdCape':{
   const st=f?.move?.stage??0;
-  if(st===0){cellIdx=3;shearX=.12;syScale=.92}
-  else{
-   // Dramatic reappearance slash with Minecraft Diamond Sword!
+  if(st===0){
+   const v=saturate(a*9);
+   cellIdx=3;shearX=.14*v;syScale=1-.14*v;sxScale=1-.12*v;
+  }else{
+   // Dramatic reappearance slash with Minecraft Diamond Sword + ghost afterimage!
    const slashT=f?.move?.slashAt!=null?saturate((f.move.time-f.move.slashAt)/.34):a;
    cellIdx=slashT<.78?13:0;
-   dx=18*(1-slashT);sxScale=1+.12*Math.sin(Math.PI*slashT);
-   if(slashT<.72)swordArc={kind:'cape',u:slashT/.72,range:142};
+   dx=22*(1-slashT);sxScale=1+.14*Math.sin(Math.PI*slashT);shearX=.10*(1-slashT);
+   ghostTrail=slashT<.58;
+   if(slashT<.74)swordArc={kind:'cape',u:slashT/.74,range:148,fade:1-slashT*.6};
   }
   break
  }
  case 'jdUlt':{
   const st=f?.move?.stage??0;
   cellIdx=st%2===0?13:14;
-  dx=14*Math.sin(t*28);
-  swordArc={kind:st%2===0?'cape':'up',u:(a*3)%1,range:155};
+  dx=16*Math.sin(t*30);sxScale=1.08;ghostTrail=true;
+  swordArc={kind:st%2===0?'cape':'up',u:(a*3)%1,range:158};
   break
  }
  case 'taunt':case 'win':
-  cellIdx=15;dy=-Math.abs(Math.sin(t*6.5))*3.5;break;
+  cellIdx=15;dy=-Math.abs(Math.sin(t*6.5))*4;syScale=1+.025*Math.sin(t*6.5);break;
  case 'lose':cellIdx=11;break;
- case 'grab':cellIdx=a<.5?4:5;break;
+ case 'grab':cellIdx=a<.5?4:5;dx=6*Math.sin(Math.PI*a);break;
  case 'charge':{
   // Dedicated two-handed Minecraft Diamond Sword charge stance (jdExtrasCells[3])!
   const k=heavyIndex(f?.chargeDir||'side'),q=saturate(a);
@@ -205,7 +353,7 @@ function jdSprite(x,y,scale,dir,pose,a,t,flash,f){
    dx=k===0?-9:-4;syScale=k===1?.88:.92;sxScale=1.06;shearX=k===0?.14:k===1?.05:-.08;
   }else if(tail<.48){
    const uClip=saturate(u),arc=4*uClip*(1-uClip);
-   cellIdx=k===1?14:13;
+   cellIdx=k===1?14:13;ghostTrail=q>.35&&tail<.28;
    if(k===1){dx=6*(uClip-.3);dy=-(10+16*arc);syScale=1+.11*arc;tilt=(uClip-.45)*-.22}
    else if(k===2){dx=16*(1-tail)+6*arc;dy=14*arc;sxScale=1+.12*arc;syScale=.90-.04*arc;tilt=.28*arc}
    else{dx=18*(1-tail)+8*arc;dy=-3*arc;sxScale=1+.12*arc;tilt=(uClip-.35)*.14}
@@ -221,11 +369,22 @@ function jdSprite(x,y,scale,dir,pose,a,t,flash,f){
 
  const raw=jdSheets[sheetIdx];if(!raw.naturalWidth)return;
  const img=skinSheet(raw,14);
- const [sx,sy,w,ch,piv]=(sheetIdx===0?jdBaseCells:jdExtrasCells)[cellIdx]||jdBaseCells[0];
+ const cells=sheetIdx===0?jdBaseCells:sheetIdx===1?jdExtrasCells:jdAnimsCells;
+ const [sx,sy,w,ch,piv]=cells[cellIdx]||jdBaseCells[0];
  const sRatio=raw.naturalWidth/1024;
- const k=sheetIdx===0?kBase:(h*1.12)/ch;
+ const k=sheetIdx===0?kBase:sheetIdx===1?(h*1.12)/ch:(h*scaleMul)/ch;
 
  ctx.save();ctx.translate(x,y);ctx.scale(dir,1);ctx.imageSmoothingEnabled=true;
+
+ // Expanding air-jump / pogo-bounce shockwave ring under sneakers!
+ if(airRing>0){
+  ctx.save();
+  ctx.globalAlpha=(1-airRing)*.85;
+  ctx.strokeStyle=swordArc?.kind==='pogoBounce'?'#4ef3ff':paper;
+  ctx.lineWidth=3.5*(1-airRing)+1;
+  ctx.beginPath();ctx.ellipse(0,8+airRing*24,18+airRing*46,5+airRing*8,0,0,Math.PI*2);ctx.stroke();
+  ctx.restore()
+ }
 
  // Diamond + Minecraft enchantment charge aura behind José Daniel!
  if(heavyInfo?.mode==='charge'){
@@ -245,6 +404,17 @@ function jdSprite(x,y,scale,dir,pose,a,t,flash,f){
   ctx.restore()
  }
 
+ // Subtle cyan/purple speed-afterimage during Cape slash, Ult, Heavy, and Evade!
+ if(ghostTrail){
+  ctx.save();
+  ctx.globalAlpha=.26;
+  ctx.translate(dx-16,dy);
+  ctx.transform(sxScale,0,shearX,syScale,0,0);
+  if(tilt)ctx.rotate(tilt);
+  ctx.drawImage(img,sx*sRatio,sy*sRatio,w*sRatio,ch*sRatio,(sx-piv)*k,-ch*k,w*k,ch*k);
+  ctx.restore()
+ }
+
  ctx.save();
  ctx.translate(dx,dy);
  ctx.transform(sxScale,0,shearX,syScale,0,0);
@@ -254,10 +424,54 @@ function jdSprite(x,y,scale,dir,pose,a,t,flash,f){
  drawWithFlash(flash||chargeFlash||strikeFlash,()=>ctx.drawImage(img,sx*sRatio,sy*sRatio,w*sRatio,ch*sRatio,(sx-piv)*k,-ch*k,w*k,ch*k),chargeFlash?.45:.9);
  ctx.restore();
 
+ // Glowing orb in outstretched hand during Ender Pearl / Prompt windup!
+ if(handOrb){
+  const hx=78,hy=-104,r=6+handOrb.q*6;
+  ctx.save();
+  if(handOrb.kind==='pearl'){
+   ctx.shadowColor='#4ef3ff';ctx.shadowBlur=10;
+   oval(ctx,hx,hy,r,r,'#17a89e');oval(ctx,hx-2,hy-2,r*.45,r*.45,'#7efcf0');
+  }else{
+   ctx.shadowColor='#d97757';ctx.shadowBlur=10;
+   drawClaudeSpark(hx,hy,r*1.25,t,'#d97757');
+  }
+  ctx.restore()
+ }
+
+ // Crisp motion swoosh arcs on punches & 1.90m long-leg kicks!
+ if(kickArc){
+  const {kind,u,fade=1}=kickArc;
+  ctx.save();ctx.globalAlpha=.78*fade;ctx.lineCap='round';
+  if(kind==='jab'){
+   line(ctx,24+u*18,-102,74+u*14,-102,'#4ef3ff',5);
+   line(ctx,32+u*18,-102,78+u*14,-102,paper,2.5);
+  }else if(kind==='front'||kind==='airF'){
+   const cy=kind==='airF'?-78:-82;
+   ctx.strokeStyle='#4ef3ff';ctx.lineWidth=6;
+   ctx.beginPath();ctx.arc(22,cy,76,-.55+.2*u,.38+.2*u);ctx.stroke();
+   ctx.strokeStyle=paper;ctx.lineWidth=2.8;
+   ctx.beginPath();ctx.arc(26,cy,72,-.48+.2*u,.32+.2*u);ctx.stroke();
+  }else if(kind==='high'){
+   ctx.strokeStyle='#4ef3ff';ctx.lineWidth=6;
+   ctx.beginPath();ctx.arc(16,-92,84,-1.35+.25*u,-.15+.25*u);ctx.stroke();
+   ctx.strokeStyle=paper;ctx.lineWidth=2.8;
+   ctx.beginPath();ctx.arc(20,-92,79,-1.28+.25*u,-.22+.25*u);ctx.stroke();
+  }else if(kind==='low'){
+   line(ctx,22+u*14,-14,104+u*10,-10,'#4ef3ff',5);
+   line(ctx,32+u*14,-14,108+u*10,-10,paper,2.5);
+  }else if(kind==='airB'){
+   ctx.strokeStyle='#4ef3ff';ctx.lineWidth=6;
+   ctx.beginPath();ctx.arc(-22,-80,76,2.72-.2*u,3.62-.2*u);ctx.stroke();
+   ctx.strokeStyle=paper;ctx.lineWidth=2.8;
+   ctx.beginPath();ctx.arc(-26,-80,72,2.78-.2*u,3.55-.2*u);ctx.stroke();
+  }
+  ctx.restore()
+ }
+
  // Minecraft Diamond Sword cyan + enchantment slash arcs!
  if(swordArc){
   const {kind,u,range,fade=1}=swordArc;
-  ctx.save();ctx.globalAlpha=.86*fade;
+  ctx.save();ctx.globalAlpha=.86*fade;ctx.lineCap='round';
   const cols=kind==='cape'?['#b46bff','#4ef3ff',paper]:['#17c5d8','#4ef3ff',paper];
   if(kind==='up'){
    for(let j=0;j<3;j++){
@@ -268,11 +482,20 @@ function jdSprite(x,y,scale,dir,pose,a,t,flash,f){
   }else if(kind==='low'){
    for(let j=0;j<3;j++)line(ctx,26+u*20,-18-j*6,range+12-j*8,-22-j*6,cols[j],4.5-j*1);
    drawDiamondPixels(range-8,-22,5,28,t)
-  }else if(kind==='down'){
+  }else if(kind==='downThrust'){
+   // Vertical downward Diamond Sword pogo thrust gleam + speed lines below sneakers!
+   const bx=6,topY=-18,botY=46+Math.sin(u*Math.PI)*10;
    for(let j=0;j<3;j++){
-    ctx.strokeStyle=cols[j];ctx.lineWidth=5-j*1.2;
-    ctx.beginPath();ctx.arc(18,-26,56+j*9,.25,2.45);ctx.stroke()
+    line(ctx,bx+(j-1)*5,topY,bx+(j-1)*2,botY-j*4,cols[j],5.5-j*1.4);
    }
+   ctx.strokeStyle='#4ef3ff';ctx.lineWidth=2.5;
+   ctx.beginPath();ctx.moveTo(bx-14,botY-22);ctx.lineTo(bx,botY+6);ctx.lineTo(bx+14,botY-22);ctx.stroke();
+   drawDiamondPixels(bx,botY-6,5,24,t)
+  }else if(kind==='pogoBounce'){
+   // Expanding diamond burst underneath right as José Daniel pogo-bounces!
+   ctx.strokeStyle='#4ef3ff';ctx.lineWidth=4*(1-u)+1;
+   ctx.beginPath();ctx.ellipse(4,16+u*16,24+u*42,7+u*8,0,0,Math.PI*2);ctx.stroke();
+   drawDiamondPixels(4,18,6,34,t)
   }else{
    for(let j=0;j<3;j++){
     ctx.strokeStyle=cols[j];ctx.lineWidth=6-j*1.4;
@@ -298,27 +521,44 @@ function jdSprite(x,y,scale,dir,pose,a,t,flash,f){
 function jdAir(f,row,dir){
  f.move={
   name:'aerial'+row,row,time:0,
-  duration:[.38,.34,.37,.41][row],
-  damage:[13,12,14,13][row],
+  duration:[.38,.34,.37,.46][row],
+  damage:[13,12,14,14][row],
   launch:true,spike:row===3,
   lift:[355,175,215,195][row],
-  knockback:[.92,.84,1.08,1.04][row],
-  style:row===0?'rise':row===3?'dive':'normal'
+  knockback:[.92,.84,1.08,1.08][row],
+  style:row===0?'rise':row===3?'dive':'normal',
+  bounced:false,bounceAt:0
  };
+ if(row===3)f.vy=Math.max(f.vy,120);
  f.chain=0;sound(row===0||row===3?'cut':'whizz')
 }
 
 function jdAirHit(f,b,m){
- if(m.hit||b.inv||f.phase<.16||f.phase>.74)return;
+ if(m.hit||m.bounced)return;
  const k=m.row,dir=k===2?-f.face:f.face;
- // Extended reach: Diamond Sword on Up/Down air, 1.90m long legs on Forward/Back air!
- const [dx,dy,rx,ry]=[[16,-142,56,56],[82,-82,56,34],[-84,-82,56,34],[26,-24,52,48]][k];
+ const startP=k===3?.13:.16,endP=k===3?.80:.74;
+ if(f.phase<startP||f.phase>endP)return;
+ // Extended reach: Downward Diamond Sword Pogo below sneakers (k=3), Up Sword (k=0), 1.90m long legs (k=1,2)!
+ const [dx,dy,rx,ry]=[[16,-142,56,56],[82,-82,56,34],[-84,-82,56,34],[4,16,40,56]][k];
  const cx=f.x+dx*f.face,cy=f.y+dy;
- hitWashers(f,cx,cy,rx,ry,dir);
+ const hitW=hitWashers(f,cx,cy,rx,ry,dir);
  if(mode==='training')lab.areas.push({x:cx,y:cy,w:rx,h:ry});
+ if(k===3&&hitW){
+  // Pogo bounce off Maruca's washer!
+  m.hit=true;m.bounced=true;m.bounceAt=m.time;m.duration=m.time+.24;
+  f.vy=-475;f.vx*=.84;f.jumps=Math.max(f.jumps,1);f.ground=null;
+  spray(cx,cy+18,16,['#4ef3ff',paper,'#b46bff']);sound('clink');sound('jump');return
+ }
+ if(!b||b.inv)return;
  if(Math.abs(b.x-cx)<=rx+bodyWidth(b)&&b.y>=cy-ry&&b.y-hurtHeight(b)<=cy+ry){
   m.hit=true;impact(f,b,m,dir,cy);
-  if(k===0||k===3)spray(cx,cy,10,['#4ef3ff',paper,'#b46bff'])
+  if(k===3){
+   // Classic Link/Hollow Knight Diamond Sword Pogo Bounce upward on enemy hit!
+   m.bounced=true;m.bounceAt=m.time;m.duration=m.time+.24;
+   f.vy=-485;f.vx*=.82;f.jumps=Math.max(f.jumps,1);f.ground=null;
+   spray(cx,cy+22,18,['#4ef3ff',paper,'#b46bff']);
+   sound('clink');sound('cut');sound('jump')
+  }else if(k===0)spray(cx,cy,10,['#4ef3ff',paper,'#b46bff'])
  }
 }
 
