@@ -1,6 +1,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const crypto = require('node:crypto');
 
 const OUT = path.join(__dirname, 'public');
 
@@ -27,20 +28,26 @@ async function main() {
   ensureDir(path.join(OUT, 'sonidos'));
 
   const indexHtml = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
-  fs.writeFileSync(path.join(OUT, 'index.html'), indexHtml, 'utf8');
-
   const scripts = [...indexHtml.matchAll(/<script\s+src="([^"]+)"><\/script>/g)].map(m => m[1]);
   const usedPngs = new Set();
+  const hasher = crypto.createHash('sha256');
+  hasher.update(indexHtml);
 
   for (const rel of scripts) {
     const src = path.join(__dirname, rel);
     const dst = path.join(OUT, rel);
     ensureDir(path.dirname(dst));
     const txt = fs.readFileSync(src, 'utf8');
+    hasher.update(rel);
+    hasher.update(txt);
     for (const m of txt.matchAll(/personajes\/([a-z]+)\.png/g)) usedPngs.add(m[1]);
     const outTxt = sharp ? txt.replace(/personajes\/([a-z]+)\.png/g, 'personajes/$1.webp') : txt;
     fs.writeFileSync(dst, outTxt, 'utf8');
   }
+
+  const buildVer = hasher.digest('hex').slice(0, 8);
+  const bustedHtml = indexHtml.replace(/<script\s+src="([^"]+)"><\/script>/g, `<script src="$1?v=${buildVer}"></script>`);
+  fs.writeFileSync(path.join(OUT, 'index.html'), bustedHtml, 'utf8');
 
   let rawBytes = 0, outBytes = 0;
   for (const name of [...usedPngs].sort()) {
