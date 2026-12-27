@@ -144,7 +144,7 @@ function litaShot(s,b,dt){
  s.vy+=(bell?420:445)*dt;s.y+=s.vy*dt;
  if(!bell)s.x+=s.dir*330*dt;
  if(Math.abs(b.x-s.x)<(s.finale?84:bell?52:39)&&s.y>=b.y-hurtHeight(b)-14&&s.y<=b.y+17){
-  impact(s.owner,b,{name:bell?'ult':'cake',damage:s.finale?21:bell?11:8,launch:bell,lift:s.finale?385:bell?260:70},Math.sign(b.x-s.x)||s.dir,s.y);
+  impact(s.owner,b,{name:bell?'ult':'cake',damage:s.finale?25:bell?12:8,launch:bell,lift:s.finale?400:bell?270:70,knockback:s.finale?1.22:1},Math.sign(b.x-s.x)||s.dir,s.y);
   if(s.finale)finalChime(s);else spray(s.x,s.y,12,[paper,gold]);return false
  }
  for(const [l,r,y] of decks)if(s.x>=l&&s.x<=r&&prev<y&&s.y>=y){
@@ -185,7 +185,7 @@ function advanceWood(dt,previous){
    const old=w.y;w.vy+=1070*dt;w.y+=w.vy*dt;w.x+=w.vx*dt;
    const f=players[w.owner],b=nearestEnemy(f,w);
    if(b&&!w.hit&&Math.abs(b.x-w.x)<71&&w.y>=b.y-hurtHeight(b)&&w.y-125<=b.y){
-    w.hit=true;impact(f,b,{name:'wardrobe',damage:Math.round(25+w.q*22),launch:true,lift:310},w.dir,w.y-42);
+    w.hit=true;impact(f,b,{name:'wardrobe',damage:Math.round(25+w.q*22),launch:true,lift:325,knockback:1.15+w.q*.25},w.dir,w.y-42);
     sound('wood')
    }
    for(const [l,r,y] of [...plates.filter(p=>p.deck).map(p=>p.deck),...decks].sort((a,b)=>a[2]-b[2])){

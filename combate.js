@@ -14,11 +14,12 @@ function makePlayer(i,lives=3,prevStats=null){
  crutch:true,crutchHits:0,crutchCd:0,cornetto:mode==='training'?100:0,gliding:false,glideReady:false,pharma:0,pharmaAmmo:0,pharmaCd:0,plushFill:0,plushReady:false,cameraMode:false,
  ledge:null,ledgeTime:0,ledgeMax:0,ledgeCd:0,ledgeLock:0,ledgeRegrab:false,ledgeCpu:0,
  climb:null,carrying:false,load:0,stop:0,flight:null,recoil:0,lag:0,land:0,brake:0,jumpFX:0,stride:0,chargeDir:'side',reaction:1,hitBy:null,lastHitBy:null,pausedHit:false,smokeAt:0,notice:'',
+ parryUntil:0,respawnPlat:0,
  recentMoves:[],stats:prevStats||{dmg:0,kos:0,maxCombo:0}}
 }
 function startFight(){
  decks=stage===1?[[-600,1240,300]]:stage===2?[pierDecks[0]]:stage===3?stadiumDecks:stage===4?[pierDecks[0],[215,425,152]]:pierDecks;
- wardrobes=[];plates=[];players=choices.map((_,i)=>makePlayer(i,(party()||online())?rules.lives:3));elapsed=shake=0;blows=[];finish=null;resetLabStats();winner=burst=null;shots=[];sparks=[];
+ wardrobes=[];plates=[];players=choices.map((_,i)=>makePlayer(i,(party()||online())?rules.lives:3));elapsed=shake=0;blows=[];finish=null;lastZoomAt=-9;resetLabStats();winner=burst=null;shots=[];sparks=[];
  countdown=mode==='training'?0:1.65;goFlash=0;
  zoom=stage===1?.62:.56;camX=320;camY=stage===1?265:255;cameraTime=0;
  if(typeof prewarmMatchSkins==='function')prewarmMatchSkins();
@@ -134,7 +135,7 @@ function updateFighter(f,b,dt){
  const cpu=cpuSlot(f.i),r=remote(f),rem=r?remoteOf(f):null;
  const key=n=>r?(n===6&&rem.guard):!cpu&&keys.has(controls[n]);
  const hadCrutchCd=f.crutchCd>0,hadPharma=f.pharma>0;
- for(const k of ['stain','stun','hit','chain','comboTime','block','flair','blessing','buff','display','rush','slow','inv','drop','dodge','panicCd','meteorCd','crutchCd','pharma','pharmaCd','ledgeCd','shieldStun','jumpHold'])f[k]=Math.max(0,f[k]-dt);
+ for(const k of ['stain','stun','hit','chain','comboTime','block','flair','blessing','buff','display','rush','slow','inv','drop','dodge','panicCd','meteorCd','crutchCd','pharma','pharmaCd','ledgeCd','shieldStun','jumpHold','respawnPlat'])f[k]=Math.max(0,f[k]-dt);
  if(f.p.id===3&&hadCrutchCd&&!f.crutchCd&&!f.crutch){
  f.crutch=true;f.crutchHits=0;notice(f,'MULETA LISTA!',1.2);sound('ok')
  }
@@ -181,7 +182,10 @@ function updateFighter(f,b,dt){
  if(f.move?.name==='rescue')updateRescue(f,b,axis,down,dt);
  const ready=!f.stun&&!f.move&&!f.pharma&&!f.lag&&!f.shieldStun;
  const defend=r?rem.guard:gp?.active?gp.guard:useKb?key(6):false;
- if(defend&&!f.defended)f.techUntil=elapsed+.145;
+ if(defend&&!f.defended){
+  f.techUntil=elapsed+.145;
+  if(f.ground&&!f.stun&&!f.move&&f.shield>=20)f.parryUntil=elapsed+.13
+ }
  f.defended=defend;
  steerLaunch(f,axis,down);
  f.guard=!!(!f.carrying&&f.ground&&!f.stun&&!f.move&&!f.pharma&&!f.lag&&(f.shieldStun>0||defend||f.block));
@@ -263,7 +267,10 @@ function updateFighter(f,b,dt){
  advanceSteps(f,stride*speed*steer*dt);
  f.x+=(stride*speed*steer+f.vx)*dt;f.vx*=Math.exp(-(f.stun?1.13:f.ground?f.move?.style==='dash'?6:12:4)*dt);
  const oldY=f.y;
- if(f.move?.name==='dunk')advanceDunk(f);
+ if(f.respawnPlat>0&&(Math.abs(axis)>0||down||f.move||f.queue.length||f.ground))f.respawnPlat=0;
+ if(f.respawnPlat>0){
+  f.ground=null;f.vx=0;f.vy=f.y<132?135:0;f.y=Math.min(132,f.y+f.vy*dt);f.inv=Math.max(f.inv,.35);
+ }else if(f.move?.name==='dunk')advanceDunk(f);
  else if(f.pharma>0){
  f.ground=null;f.inv=Math.max(f.inv,.1);
  f.vy=Math.sin(elapsed*4)*22;f.y=Math.max(-135,Math.min(215,f.y+f.vy*dt));
@@ -413,7 +420,17 @@ function impact(f,b,m,dir,hitY){
  const baseDamage=weakFist?Math.max(2,Math.round(m.damage*.3)):Math.round(m.damage*f.p.power*(f.buff>0?1.25:1)*stale);
  const damage=Math.round(baseDamage*protection*(b.stain&&!block?1.25:1));
  if(!block&&plushTryAbsorb(f,b,m,dir,damage))return;
- if(block){b.shield-=damage*1.6;b.shieldStun=Math.min(.26,.075+damage*.0055);b.vx=dir*132}
+ if(block){
+  if(b.parryUntil>=elapsed&&f!==b){
+   b.parryUntil=0;b.shieldStun=0;b.shield=Math.min(100,b.shield+15);b.energy=Math.min(100,b.energy+12);
+   f.lag=Math.max(f.lag||0,.28);f.vx=-dir*115;stopPair(f,b,9);
+   blows.push({kind:'parry',x:b.x-dir*bodyWidth(b)*.5,y:hitY,at:elapsed,life:.32,dir,size:58});
+   spray(b.x,hitY,16,[gold,paper,'#5efaff']);sound('clink');sound('tip');notice(b,'PARRY!',.75);
+   if(tactile&&typeof haptic==='function'&&(f.i===mine()||b.i===mine()))haptic(26);
+   return
+  }
+  b.shield-=damage*1.6;b.shieldStun=Math.min(.26,.075+damage*.0055);b.vx=dir*132
+ }
  else{
  if(b.i===mine())held=null;
  if(b.carrying)throwCabinet(b,true);
@@ -494,8 +511,8 @@ function tick(dt){
  if(goFlash>0)goFlash=Math.max(0,goFlash-dt);
  if(typeof updateMovingStage==='function')updateMovingStage(dt);
  if(finish){
-  if(elapsed-finish.at>.46)finish=null;
-  else if(elapsed-finish.at<.18)dt*=.62
+  if(elapsed-finish.at>.52)finish=null;
+  else if(elapsed-finish.at<.22)dt*=.38
  }
  blows=blows.filter(e=>elapsed-e.at<e.life);
  elapsed+=dt;shake*=Math.exp(-12*dt);
@@ -537,7 +554,8 @@ function tick(dt){
  }
  const next=makePlayer(f.i,f.lives,f.stats);
  if(mode==="training"&&next.i)next.damage=lab.percent;
- next.inv=1.6;next.ground=null;next.y=mode==="training"?184:-54;next.jumps=1;
+ next.inv=1.9;next.ground=null;next.y=mode==="training"?184:8;next.vy=0;next.jumps=2;
+ if(mode!=='training')next.respawnPlat=1.65;
  players[f.i]=next
  }
  }
@@ -610,17 +628,30 @@ function arena(t){
  continue
  }
  if(f.move?.name==='dunk')drawHoop(f);
- if(f.ground)oval(ctx,f.x,f.y,f.p.id===2?30:39,4,'#14152a99');
- if(Math.abs(f.vx)>380||['ult','smash','tornado','feast','pharma','pharmaFloat'].includes(f.pose)){
- for(let i=1;i<=3;i++){
- ctx.globalAlpha=.27/i;fighter(f.p,f.x-i*14*Math.sign(f.vx||f.face),f.y,2,f.face,f.pose,f.phase,t,false,false,f)
+ if(f.respawnPlat>0){
+  const pw=62,py=f.y+4,pulse=.75+.25*Math.sin(t*12);
+  ctx.save();
+  ctx.globalAlpha=Math.min(1,f.respawnPlat*2)*pulse;
+  ctx.fillStyle=col+'55';ctx.beginPath();ctx.moveTo(f.x-pw*.7,py+6);ctx.lineTo(f.x+pw*.7,py+6);ctx.lineTo(f.x,py+28);ctx.closePath();ctx.fill();
+  rect(ctx,f.x-pw/2-2,py-2,pw+4,10,ink);rect(ctx,f.x-pw/2,py,pw,6,col);rect(ctx,f.x-pw/2+4,py+1,pw-8,2,paper);
+  ctx.restore()
  }
+ if(f.ground)oval(ctx,f.x,f.y,f.p.id===2?30:39,4,'#14152a99');
+ const fastTrail=Math.hypot(f.vx,f.vy)>390||f.dodge>0||f.move?.powered||f.move&&!f.ground&&f.move.time>f.move.duration*.16&&f.move.time<f.move.duration*.72||['ult','smash','tornado','feast','pharma','pharmaFloat'].includes(f.pose);
+ if(fastTrail){
+  const txDir=Math.abs(f.vx)>60?Math.sign(f.vx):f.face;
+  const tyOff=Math.abs(f.vy)>140?Math.sign(f.vy)*8:0;
+  for(let i=1;i<=3;i++){
+   ctx.globalAlpha=(f.dodge>0?.32:.24)/i;
+   fighter(f.p,f.x-i*12*txDir,f.y-i*tyOff,2,f.face,f.pose,f.phase,t,false,false,f)
+  }
  }
  ctx.globalAlpha=f.inv?.55+.38*Math.cos(32*t):1;
  ctx.save();
  if(stage!==0){ctx.shadowBlur=5;ctx.shadowColor="#fff8d6";ctx.shadowOffsetY=1}
  drawReaction(f,t,f.buff>0||f.rush>0||f.pose==='ult'||f.pose==='smash'||f.pose==='feast'||f.pharma>0);ctx.restore();
  ctx.globalAlpha=1;
+ if(typeof drawMoveSmear==='function')drawMoveSmear(f);
  if(f.blessing){
   ctx.save();ctx.strokeStyle=gold;ctx.lineWidth=4;ctx.shadowColor=gold;ctx.shadowBlur=10;
   ctx.beginPath();ctx.arc(f.x,f.y-69,80,-Math.PI/2,Math.PI*(f.blessing*.4-.5));ctx.stroke();ctx.restore()

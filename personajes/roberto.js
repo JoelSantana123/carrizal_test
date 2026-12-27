@@ -108,7 +108,7 @@ function robShot(s,b,dt){
  if(wave&&s.time>.61||tray&&s.time>1.45)return false;
  const radius=wave?100:tray||dish?40:23,halfHeight=wave?85:radius*.5;
  if(!b.inv&&(!wave||(Math.sign(b.x-f.x)||f.face)===s.dir)&&Math.abs(b.x-s.x)<radius&&s.y>=b.y-hurtHeight(b)-halfHeight&&s.y<=b.y+halfHeight){
- impact(f,b,{name:wave?'ult':kind,damage:wave?29:tray?13:dish?17:8,launch:true,lift:wave?328:205,spike:dish},s.dir,s.y);
+ impact(f,b,{name:wave?'ult':kind,damage:wave?32:tray?14:dish?19:8,launch:true,lift:wave?340:215,knockback:wave?1.24:dish?1.18:1,spike:dish},s.dir,s.y);
  spray(s.x,s.y,14,[paper,blue]);sound(wave?'slam':'plato');return false
  }
  if(!wave&&!tray&&decks.some(([l,r,y])=>s.x>=l&&s.x<=r&&old<y&&s.y>=y)){

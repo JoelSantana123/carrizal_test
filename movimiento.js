@@ -41,7 +41,11 @@ function footwork(f,axis,dt,charging){
  }
  const prev=f.stride||0;
  if(Math.abs(prev)>.8&&axis!==Math.sign(prev)){
-  f.brake=.105;dust(f,5)
+  f.brake=.105;dustDir(f,Math.sign(prev),6)
+ }else if(axis&&prev===0){
+  dustDir(f,-axis,4)
+ }else if(axis&&axis*prev<0&&Math.abs(prev)>.35){
+  dustDir(f,Math.sign(prev),5)
  }
  const accel=axis===0?10:axis*prev<0?17:5;
  const delta=axis-prev;
@@ -59,6 +63,10 @@ function advanceSteps(f,travel){
 }
 function dust(f,n){
  for(let i=0;i<n;i++)sparks.push({x:f.x+(Math.random()-.5)*36,y:f.y-3,vx:(Math.random()-.5)*190,vy:-15-Math.random()*45,life:.11+Math.random()*.09,col:'#ffeacc'})
+}
+function dustDir(f,dir,n){
+ const d=dir||1;
+ for(let i=0;i<n;i++)sparks.push({x:f.x-d*(4+Math.random()*16),y:f.y-3-Math.random()*5,vx:d*(95+Math.random()*135),vy:-22-Math.random()*55,life:.12+Math.random()*.10,col:i%2?'#fff6e3':'#e8d4b4'})
 }
 function groundAttack(f,a,charge,dash){
  if(!dash)return beginHeavy(f,a,saturate(charge||0));

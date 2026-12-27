@@ -595,7 +595,7 @@ function belenStrike(f,b,m,dx,dy){
    if(Math.abs(b.x-f.x)<=48+bodyWidth(b)&&b.y>=f.y-96&&b.y-hurtHeight(b)<=f.y+18){
     m.hit=true;
     const outDir=Math.sign(b.x-f.x)||f.face;
-    impact(f,b,{name:'instaStone',damage:16,launch:true,lift:295,knockback:1.15,style:'heavy'},outDir,b.y-60);
+    impact(f,b,{name:'instaStone',damage:20,launch:true,lift:310,knockback:1.26,style:'heavy',sweet:true},outDir,b.y-60);
     shake=6;spray(b.x,b.y-60,18,['#feda75','#fa7e1e','#d62976','#962fbf',paper]);sound('crush')
    }
   }else if(m.stage===2&&!m.shockHit&&m.slamAt!=null&&m.time-m.slamAt<.18){
@@ -605,7 +605,7 @@ function belenStrike(f,b,m,dx,dy){
    if(Math.abs(b.x-f.x)<=98+bodyWidth(b)&&b.y>=f.y-68&&b.y-hurtHeight(b)<=f.y+16){
     m.shockHit=true;
     const outDir=Math.sign(b.x-f.x)||f.face;
-    impact(f,b,{name:'instaStone',damage:12,launch:true,lift:265,knockback:1.0,style:'heavy'},outDir,b.y-48);
+    impact(f,b,{name:'instaStone',damage:14,launch:true,lift:275,knockback:1.08,style:'heavy'},outDir,b.y-48);
     spray(b.x,b.y-50,16,['#feda75','#fa7e1e','#d62976',paper]);sound('slam')
    }
   }

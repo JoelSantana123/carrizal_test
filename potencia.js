@@ -2,21 +2,21 @@
 // Cada fila corresponde a un luchador. Lateral, alto y bajo.
 // Nombre, alcance, daño base, ángulo, preparación/actividad/recuperación en fotogramas a 60 Hz.
 const heavyBook=[
- [['Directo',93,15,32,5,7,14],['Uppercut',168,14,81,5,9,13],['Barrido',104,13,24,6,9,15]],
- [['Raquetazo',126,16,34,7,8,18],['Arco de pala',192,15,83,6,11,16],['Pala al suelo',104,16,45,8,8,19]],
- [['Embestida',91,13,28,4,9,12],['Colmillos',128,13,76,4,8,12],['Coletazo',78,12,23,5,10,12]],
- [['Muletazo',133,15,32,8,8,18],['Almohada',178,13,86,7,11,15],['Muleta baja',119,14,27,9,9,17]],
- [['Lavadora',122,17,31,9,9,21],['Sacudida',173,14,79,6,12,16],['Portazo',108,16,37,8,10,19]],
- [['Botellazo',122,15,36,6,7,16],['Remate',191,14,78,6,11,17],['Botella baja',111,14,25,7,9,15]],
- [['Cholazo',108,16,37,7,8,17],['Campanazo',175,15,84,7,11,16],['Doble chola',91,15,29,8,11,18]],
- [['Martillazo',105,17,32,10,8,22],['Cabezazo',161,16,82,9,9,20],['Culazo',108,16,56,11,10,23]],
- [['Bolsa herbal',118,15,39,7,8,17],['Zarza',197,14,82,7,11,17],['Raíces',122,13,44,8,12,18]],
- [['Manopla',97,16,34,7,8,17],['Gancho',148,14,82,6,10,16],['Aplastar',86,16,45,9,10,19]],
- [['Zancada',83,14,32,5,8,14],['Patada alta',138,13,81,5,10,15],['Barrida',84,13,29,6,9,15]],
- [['Pico largo',96,14,32,5,8,15],['Despegue',132,13,83,5,10,14],['Rasante',89,13,25,6,9,15]],
- [['Reseña 5★',102,15,34,6,8,15],['Plano Picado',176,14,82,6,10,14],['Corte Bajo',98,14,26,7,9,15]],
- [['Patineteazo',106,15,34,6,8,15],['Salto Conejo',172,14,82,6,10,14],['Taconazo',100,14,26,7,9,15]],
- [['Tajo Diamante',138,16,33,7,9,16],['Corte Ender',188,15,82,6,10,15],['Barrido Diamante',126,15,27,7,9,16]]
+ [['Directo',95,16,32,5,7,14],['Uppercut',168,15,81,5,9,13],['Barrido',106,14,24,6,9,15]],
+ [['Raquetazo',128,17,34,7,8,18],['Arco de pala',192,16,83,6,11,16],['Pala al suelo',106,16,45,8,8,19]],
+ [['Embestida',93,14,28,4,9,12],['Colmillos',128,14,76,4,8,12],['Coletazo',80,13,23,5,10,12]],
+ [['Muletazo',135,16,32,8,8,18],['Almohada',178,14,86,7,11,15],['Muleta baja',121,15,27,9,9,17]],
+ [['Lavadora',124,19,31,9,9,21],['Sacudida',173,16,79,6,12,16],['Portazo',110,17,37,8,10,19]],
+ [['Botellazo',124,16,36,6,7,16],['Remate',191,15,78,6,11,17],['Botella baja',113,15,25,7,9,15]],
+ [['Cholazo',110,17,37,7,8,17],['Campanazo',175,16,84,7,11,16],['Doble chola',93,16,29,8,11,18]],
+ [['Martillazo',107,19,32,10,8,22],['Cabezazo',161,17,82,9,9,20],['Culazo',110,17,56,11,10,23]],
+ [['Bolsa herbal',120,16,39,7,8,17],['Zarza',197,15,82,7,11,17],['Raíces',124,14,44,8,12,18]],
+ [['Manopla',99,17,34,7,8,17],['Gancho',148,15,82,6,10,16],['Aplastar',88,17,45,9,10,19]],
+ [['Zancada',85,15,32,5,8,14],['Patada alta',138,14,81,5,10,15],['Barrida',86,14,29,6,9,15]],
+ [['Pico largo',98,15,32,5,8,15],['Despegue',132,14,83,5,10,14],['Rasante',91,14,25,6,9,15]],
+ [['Reseña 5★',104,16,34,6,8,15],['Plano Picado',176,15,82,6,10,14],['Corte Bajo',100,15,26,7,9,15]],
+ [['Patineteazo',108,16,34,6,8,15],['Salto Conejo',172,15,82,6,10,14],['Taconazo',102,15,26,7,9,15]],
+ [['Tajo Diamante',140,18,33,7,9,16],['Corte Ender',188,16,82,6,10,15],['Barrido Diamante',128,16,27,7,9,16]]
 ];
 const heavyImages=['personajes/potencialado.png','personajes/potenciaalta.png','personajes/potenciabaja.png','personajes/potenciacarga.png'].map(src=>{let img=new Image();img.src=src;return img});
 // Límites, pivote horizontal y altura dibujada. La línea de apoyo se mantiene al cambiar de celda.
@@ -43,7 +43,7 @@ function beginHeavy(f,a,c){
  const wind=Math.max(2,start-Math.round(3*c));
  f.move={name:['hook','rise','lowKick'][k],style:['straight','rise','low'][k],title,k,
   powered:true,charge:c,launch:true,weak,angle,range:weak?62:range,time:0,
-  damage:(weak?8:base)*(1+c*.58),start:wind/60,active:active/60,duration:(wind+active+end)/60};
+  damage:(weak?9:base)*(1+c*.68),start:wind/60,active:active/60,duration:(wind+active+end)/60};
  f.chain=0;f.duck=false;f.land=0;f.vx=0;
  sound('windup')
 }
@@ -82,7 +82,7 @@ function chargedContact(f,b,m){
  const z=zones.find(z=>Math.hypot(Math.max(0,Math.abs(b.x-z.x)-bodyWidth(b)),Math.max(0,z.y-b.y,b.y-hurtHeight(b)-z.y))<=z.r);
  if(!z)return;
  const sweet=z.tip&&!m.weak;
- m.hit=true;impact(f,b,{...m,sweet,damage:m.damage*(sweet?1.14:1)},Math.sign(b.x-f.x)||f.face,z.y)
+ m.hit=true;impact(f,b,{...m,sweet,damage:m.damage*(sweet?1.18:1)},Math.sign(b.x-f.x)||f.face,z.y)
 }
 function heavySprite(f,x,y,scale,dir,t){
  const id=f.p.id,hold=f.pose==='charge',m=f.move,k=hold?heavyIndex(f.chargeDir):m.k;

@@ -151,7 +151,7 @@ function leoStrike(f,b,m,dx,dy){
  if(m.name==='fiesta'){
  const step=a<.32?1:a<.64?2:3;
  if(a<.14||a>.9||m.last===step||Math.abs(dx)>134||Math.abs(dy)>124)return;
- m.last=step;impact(f,b,{name:'ult',damage:step===3?20:8,stun:.45,launch:step===3},f.face,b.y-69);
+ m.last=step;impact(f,b,{name:'ult',damage:step===3?25:8,stun:.45,launch:step===3,knockback:step===3?1.25:1},f.face,b.y-69);
  spray(b.x,b.y-64,28,[paper,blue,gold]);sound('shatter');return
  }
  if(m.name==='sumPunch'||m.name==='riposte'){

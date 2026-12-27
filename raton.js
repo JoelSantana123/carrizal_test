@@ -236,7 +236,8 @@ function throwAction(f,b){
  b=players[m.target];if(!b?.lives||b.inv)return;
  const a=aim(f);if(!remote(f))throwAim=null;f.face=a.dir;
  b.x=f.x+a.dir*49;b.ground=null;
- impact(f,b,{name:'throw',damage:12,launch:true,lift:a.zone==='up'?440:a.zone==='down'?100:218,style:a.zone==='up'?'rise':'normal'},a.dir,b.y-80)
+ const upT=a.zone==='up',dnT=a.zone==='down';
+ impact(f,b,dnT?{name:'throw',damage:10,launch:false,stun:.42,lift:215,knockback:.62,style:'normal'}:{name:'throw',damage:upT?13:14,launch:true,lift:upT?465:235,knockback:upT?1.10:1.16,style:upT?'rise':'normal'},a.dir,b.y-80)
 }
 function aimHud(f){
  if(f.ledge){

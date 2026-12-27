@@ -113,7 +113,7 @@ function skillStrike(f,b){
   if(m.name==='clog'&&a>=.25&&a<.7&&!m.hit){
    hitWashers(f,f.x+f.face*84,f.y-87,56,40,f.face);
    if(dx>=-8&&dx<145&&dy>=-101&&dy<53){
-    m.hit=true;impact(f,b,{name:'clog',damage:17,launch:true,lift:235},f.face,b.y-78)
+    m.hit=true;impact(f,b,{name:'clog',damage:19,launch:true,lift:248,knockback:1.14},f.face,b.y-78)
    }
   }
   return
@@ -124,14 +124,14 @@ function skillStrike(f,b){
  if(f.p.id===5)return leoStrike(f,b,m,dx,dy);
  if(f.p.id===4)return marucaStrike(f,b,m,dx,dy);
  if(m.name==='press'&&!m.hit&&a>=.61&&a<.83&&dx>=0&&dx<86&&dy>-94&&dy<52){
- m.hit=true;impact(f,b,{name:'press',damage:19,launch:true,lift:295},f.face,b.y-74)
+ m.hit=true;impact(f,b,{name:'press',damage:21,launch:true,lift:310,knockback:1.18},f.face,b.y-74)
  }
  if(m.name==='ult'&&dx>=0&&dx<105&&dy>=-105&&dy<=114){
  if(!m.first&&a>.18&&a<.43){
  m.first=true;impact(f,b,{name:'ult',damage:12,lift:332,stun:.58},f.face,b.y-78)
  }
  if(!m.hit&&a>.59&&a<.86){
- m.hit=true;impact(f,b,{name:'ult',damage:26,launch:true,lift:200},f.face,b.y-65)
+ m.hit=true;impact(f,b,{name:'ult',damage:30,launch:true,lift:220,knockback:1.25},f.face,b.y-65)
  }
  }
 }
@@ -175,7 +175,7 @@ function advanceShots(dt){
  if(!s.deck&&!settleSpecial(s,dt,22)&&s.y>780)return false;
  if(s.time>4)return false;
  if(Math.abs(s.x-b.x)<(b.p.id===2?31:39)&&s.y>=b.y-hurtHeight(b)-14&&s.y<=b.y+14){
- impact(f,b,{name:'wheel',damage:14,launch:true,lift:195},s.dir,s.y);return false
+ impact(f,b,{name:'wheel',damage:16,launch:true,lift:210,knockback:1.10},s.dir,s.y);return false
  }
  }else{
  const t=s.time/.68,dist=Math.min(259,s.dir>0?870-s.start:s.start+230);

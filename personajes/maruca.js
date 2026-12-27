@@ -310,7 +310,7 @@ function marucaProjectile(s,b,dt){
    const target=nearestEnemy(s.launchedBy,s);
    const h=hurtHeight(target);
    if(Math.abs(target.x-s.x)<(target.p.id===2?34:42)&&s.y>=target.y-h-10&&s.y<=target.y+14){
-    impact(s.launchedBy,target,{name:'washer',damage:16,launch:true,lift:245},Math.sign(s.vx)||s.dir,s.y);
+    impact(s.launchedBy,target,{name:'washer',damage:20,launch:true,lift:270,knockback:1.22},Math.sign(s.vx)||s.dir,s.y);
     for(let i=0;i<12;i++)sparks.push({x:s.x,y:s.y,vx:(Math.random()-.5)*260,vy:-60-Math.random()*160,life:.26,col:i%2?blue:paper});
     return false
    }
