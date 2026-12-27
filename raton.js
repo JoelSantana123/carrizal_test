@@ -71,15 +71,16 @@ function specialIndex(f,a){
  return {near:9,side:7,up:15,down:10}[a.zone]
 }
 function enqueue(n,a,charge=0){
- if(mine())return sendControls({n,charge});
- const f=players[mine()];if(f.queue.length<3)f.queue.push({n,a,charge,until:elapsed+.11})
+ if(online()&&net.side)return sendControls({n,charge});
+ const f=players[mine()];if(!f)return;
+ if(f.queue.length<3)f.queue.push({n,a,charge,until:elapsed+.11})
 }
 function input(code){
  let n=controls.indexOf(code);
- if(n<0||[0,1,3,6].includes(n)||n===15&&players[mine()].p.id<9)return;
- if(n===5&&players[mine()].ground&&!(players[mine()].p.id===12&&players[mine()].cameraMode)){held={time:elapsed,player:players[mine()],keyboard:true};return}
- if(n===2)held=null;
  const f=players[mine()];
+ if(!f||n<0||[0,1,3,6].includes(n)||n===15&&f.p.id<9)return;
+ if(n===5&&f.ground&&!(f.p.id===12&&f.cameraMode)){held={time:elapsed,player:f,keyboard:true};return}
+ if(n===2)held=null;
  if(f.p.id===3&&f.pharma>0&&[4,5,7,8,9,10,11].includes(n)){
   const b=nearestEnemy(f);
   const tx=pointer.active?camX+(pointer.x-320)/zoom:b.x;
@@ -93,7 +94,8 @@ function pointerAttack(e){
  if(e.button!==0&&e.button!==2)return;
  e.preventDefault();setPointer(e);
  if(e.button===0)pointer.down=true;
- const f=players[mine()],a=aim(f);
+ const f=players[mine()];if(!f)return;
+ const a=aim(f);
  if(f.ledge){held=null;enqueue(4,a);return}
  if(f.p.id===3&&f.pharma>0){
   carmenFirePharma(f,camX+(pointer.x-320)/zoom,300+(pointer.y-camY)/zoom);
@@ -118,14 +120,15 @@ function chargeLevel(){
 }
 function autoRelease(){
  if(!held)return;
- const f=held.player;
- if(f.stun||f!==players[mine()]){held=null;return}
+ const f=held.player,meF=players[mine()];
+ if(!meF||f.stun||f!==meF){held=null;return}
  if(f.move||f.lag||f.stop){held.time=elapsed;return}
  if(f.ground&&!f.carrying&&!f.pharma&&elapsed-held.time>=1.38)releaseAttack()
 }
 function releaseAttack(){
- if(page==='fight'&&held&&held.player===players[mine()]){
- const c=chargeLevel();enqueue(c||held.keyboard?5:4,aim(players[mine()]),c)
+ const meF=players[mine()];
+ if(page==='fight'&&held&&meF&&held.player===meF){
+ const c=chargeLevel();enqueue(c||held.keyboard?5:4,aim(meF),c)
  }
  held=null
 }

@@ -248,7 +248,7 @@ function btnDown(gp, i) {
 
 function enqueueSlot(f, n, a, charge = 0) {
   if (online() && f.i === mine()) {
-    if (mine()) return sendControls({ n, charge, dir: a?.dir, zone: a?.zone });
+    if (net.side) return sendControls({ n, charge, dir: a?.dir, zone: a?.zone });
   }
   if (f.queue.length < 3) {
     f.queue.push({ n, a, charge, until: elapsed + 0.11 });

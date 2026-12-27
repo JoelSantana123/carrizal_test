@@ -52,7 +52,7 @@ function carmenDropCrutch(f){
  shots.push({name:'droppedCrutch',owner:f,x:f.x,y:f.y-75,vx:-f.face*145,vy:-310,dir:f.face,time:0});
 }
 function carmenFirePharma(f,targetX,targetY){
- if(mine()){sendControls({n:'rx',x:targetX,y:targetY});return true}
+ if(online()&&net.side){sendControls({n:'rx',x:targetX,y:targetY});return true}
  if(f.pharma<=0||f.pharmaAmmo<=0||f.pharmaCd>0)return false;
  f.pharmaAmmo--;f.pharmaCd=.22;
  const ox=f.x,oy=f.y-78;

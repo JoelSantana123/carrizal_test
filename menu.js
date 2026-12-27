@@ -163,7 +163,7 @@ function menuMap(t){
 }
 function battleSelect(t){
  if(!online())menuMap(t);
- const netPlay=online(),active=netPlay?mine():picking,ready=!netPlay&&locked.every(Boolean);
+ const netPlay=online(),active=netPlay?Math.max(0,mine()):picking,ready=!netPlay&&locked.every(Boolean);
  const colors=[menuGold,menuBlue,'#ff8ed4','#9aff94'];
  const color=i=>(party()||netPlay)?tint(i):colors[i];
  const ids=visibleIds(),nVis=ids.length,who=cursor<nVis?roster[ids[cursor]]:null;
@@ -183,11 +183,11 @@ function battleSelect(t){
   rule(373,74,'I / CPU',cpuLevelNames[rules.cpuLevel],4)
  }else if(netPlay){
   const host=!net.side;
-  rule(126,112,'MODO',formatNames[rules.format],0,host?()=>onlineRule(0,1):null);
+  rule(126,112,'MODO',kothActive()?'Rey 1 vs 1':formatNames[rules.format],0,host?()=>onlineRule(0,1):null);
   rule(242,74,'VIDAS',rules.lives,1,host?()=>onlineRule(1,1):null);
   rule(320,92,'CPU',cpuLevelNames[rules.cpuLevel],2,host?()=>onlineRule(2,1):null);
   rule(416,138,'ESCENARIO',stageNames[stage],3,host?()=>onlineRule(3,1):null);
-  label(onlineHumanCount()+'/'+count+' HUM.',624,18,1,menuGold,'right')
+  label(kothActive()?'REY PISTA':onlineHumanCount()+'/'+count+' HUM.',624,18,1,menuGold,'right')
  }
  if(!netPlay){
   rule(450,178,'B / ESCENARIO',stageNames[stage],3);
@@ -221,16 +221,17 @@ function battleSelect(t){
  card(cursor);
  const panelW=620/count;
  for(let i=0;i<count;i++){
-  const x=10+i*panelW,w=panelW-3,c=color(i),isBot=netPlay&&!net.humans[i];
+  const x=10+i*panelW,w=panelW-3,c=color(i),rs=netPlay?roomSlotOf(i):i;
+  const isBot=netPlay&&(rs<0||!net.humans[rs]);
   const chosen=netPlay?!!net.picked[i]:locked[i];
-  const focus=i===active&&(!netPlay?!ready:!chosen);
+  const focus=i===active&&(!netPlay?!ready:(!isKothSpectator()&&!chosen));
   const p=chosen?roster[choices[i]]:focus?who:null;
   const skin=chosen?choiceSkins[i]:(who?previewSkins[who.id]:0);
   rect(ctx,x,202,w,99,focus?c:ink);
   menuClip(x+2,204,w-4,95);
   menuPanel(x,203,w,98,chosen||focus?c+'77':'#273253','#141933');
   menuShape(c+'36',x,204,x+w*.48,204,x+w*.3,299,x,299);
-  const title=(netPlay?(isBot?'CPU'+(i+1):(i===mine()?'TÚ (J'+(i+1)+')':'J'+(i+1))):slotName(i))+(teams()?' / '+teamName(i):'');
+  const title=(netPlay?(isBot?'CPU'+(i+1):(rs===myRoomSlot()?'TÚ (J'+(rs+1)+')':'J'+(rs+1))):slotName(i))+(teams()?' / '+teamName(i):'');
   rect(ctx,x+2,204,w-4,15,focus||chosen?c:'#364065');
   label(title,x+9,208,1,focus||chosen?ink:paper,'left');
   label(isBot?'CPU':chosen?'OK':focus?'ELIGE':'...',x+w-9,208,1,focus||chosen?ink:paper,'right');
@@ -241,6 +242,7 @@ function battleSelect(t){
    if(chosen)label(isBot&&!net.side?'CLIC = AZAR':skinDef(p.id,skin).name,x+w*.72,285,1,paper)
   }else menuText('?',x+w/2,258,45,'#9babc8','center');
   ctx.restore();
+  if(netPlay&&rs>=0)drawChatBubble(rs,x+w/2,184);
   if(!netPlay)menuAction(x,202,w,99,()=>editSlot(i));
   else if(isBot&&!net.side)menuAction(x,202,w,99,()=>{
    choices[i]=ids[(visiblePosOf(choices[i])+1)%ids.length];choiceSkins[i]=0;sound('nav');broadcastLobby({page:'select'})
@@ -250,11 +252,16 @@ function battleSelect(t){
   plaque(320,108,332,36,ink,menuGold);
   label('LUCHADOR SECRETO DESBLOQUEADO: MOYA!',320,121,1,menuGold,'center',1)
  }
- if(who&&!ready)drawSkinBar(who,82,308,color(active));
- else if(!ready)menuText('Sorpresa',82,319,14,menuGold,'center');
+ if(who&&!ready&&!(netPlay&&isKothSpectator()))drawSkinBar(who,82,308,color(active));
+ else if(!ready&&!(netPlay&&isKothSpectator()))menuText('Sorpresa',82,319,14,menuGold,'center');
  if(netPlay){
-  const iPicked=!!net.picked[mine()];
-  label(iPicked?'LISTO! ESPERANDO A LOS DEMAS (ESC PARA CAMBIAR)':'SELECCION SIMULTANEA — ELIGE TU LUCHADOR',398,315,1,iPicked?menuGold:paper)
+  if(isKothSpectator()){
+   drawQuickChatBar(308);
+   label(kothSpecLabel(),320,192,1,menuGold)
+  }else{
+   const iPicked=!!net.picked[mine()];
+   label(iPicked?'LISTO! ESPERANDO A LOS DEMAS (ESC PARA CAMBIAR)':'SELECCION SIMULTANEA — ELIGE TU LUCHADOR (1-6 CHAT)',398,315,1,iPicked?menuGold:paper)
+  }
  }else{
   const x=ready?11:160;
   rect(ctx,x,306,628-x,25,ready?menuGold:'#344371');
@@ -262,7 +269,7 @@ function battleSelect(t){
   menuText(ready?'¡A luchar!':(tactile?'':'Espacio   /   ')+(randomAll?'Todos al azar':'Luchar con el resto al azar'),(628+x)/2,318,ready?19:13,ready?ink:paper,'center');
   menuAction(x,305,628-x,28,quickFight)
  }
- if(netPlay)return footer(net.picked[mine()]?'ESC CAMBIAR LUCHADOR':'ENTER CONFIRMAR    Q E / CLIC DER. ASPECTO    ESC SALA');
+ if(netPlay)return footer(isKothSpectator()?'ESPECTADOR EN COLA    1-6 CHAT RAPIDO    ESC SALA':net.picked[mine()]?'ESC CAMBIAR LUCHADOR    1-6 CHAT RAPIDO':'ENTER CONFIRMAR    Q E / CLIC DER. ASPECTO    1-6 CHAT    ESC SALA');
  footer(ready?'ENTER  LUCHAR     /     CLIC EN JUGADOR PARA CAMBIAR':'ENTER  ELEGIR    Q E  ASPECTO    TAB  JUGADOR    R  AZAR')
 }
 

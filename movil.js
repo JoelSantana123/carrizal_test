@@ -173,7 +173,7 @@ function fireCarmenTouch(f,e){
  const b=screenGame.getBoundingClientRect();
  const px=(e.clientX-b.left)*640/b.width,py=(e.clientY-b.top)*360/b.height;
  const wx=camX+(px-320)/zoom,wy=300+(py-camY)/zoom;
- if(mine())sendControls({n:'rx',x:wx,y:wy});
+ if(online()&&net.side)sendControls({n:'rx',x:wx,y:wy});
  else carmenFirePharma(f,wx,wy);
  haptic(14)
 }
@@ -225,8 +225,8 @@ pad.addEventListener('pointerdown',e=>{
  }
  if(watching())return;
  if([...fingers.values()].some(u=>u.id===id))return;
+ const f=players[mine()];if(!f)return;
  el.setPointerCapture(e.pointerId);el.classList.add('pressed');
- const f=players[mine()];
  const u={id,el,f,spring:false,bite:false};
  fingers.set(e.pointerId,u);
  const a=aim(f);
@@ -246,7 +246,7 @@ pad.addEventListener('pointerdown',e=>{
  if(f.p.id===3&&f.pharma>0&&['strike','heavy','special','alt'].includes(id)){
   const dx=a.zone==='up'||a.zone==='down'?0:a.dir*190;
   const dy=a.zone==='up'?-190:a.zone==='down'?190:0;
-  if(mine())sendControls({n:'rx',x:f.x+dx,y:f.y-60+dy});
+  if(online()&&net.side)sendControls({n:'rx',x:f.x+dx,y:f.y-60+dy});
   else carmenFirePharma(f,f.x+dx,f.y-60+dy);
   haptic(14);return
  }

@@ -9,9 +9,16 @@ const party=()=>mode==='party';
 const groups=()=>formats[rules.format][1];
 const teams=()=>(party()||online())&&rules.format>=3;
 const sideOf=i=>teams()?groups()[i]:i;
-const cpuSlot=i=>online()?!net.humans[i]:(party()?(rules.watch||i>=rules.humans):i!==0);
-const watching=()=>online()?!players[mine()]?.lives:(party()&&(rules.watch||!players.some(f=>!cpuSlot(f.i)&&f.lives>0)));
-const slotName=i=>cpuSlot(i)?'CPU'+(i+1):(online()?(i===mine()?'TÚ':'J'+(i+1)):(party()&&rules.humans>1?'J'+(i+1):'TÚ'));
+const cpuSlot=i=>online()?(kothActive()?(roomSlotOf(i)<0||!net.humans[roomSlotOf(i)]):!net.humans[i]):(party()?(rules.watch||i>=rules.humans):i!==0);
+const watching=()=>online()?(isKothSpectator()||!players[mine()]?.lives):(party()&&(rules.watch||!players.some(f=>!cpuSlot(f.i)&&f.lives>0)));
+const slotName=i=>{
+ if(cpuSlot(i))return 'CPU'+(i+1);
+ if(online()){
+  const rs=roomSlotOf(i);
+  return rs===myRoomSlot()?'TÚ':'J'+(rs+1);
+ }
+ return party()&&rules.humans>1?'J'+(i+1):'TÚ';
+};
 const tint=i=>teams()?['#ff7569',blue][sideOf(i)]:[gold,blue,'#ff82bc','#8fff93'][i];
 const teamName=i=>sideOf(i)?'AZUL':'ROJO';
 const competitors=()=>players.filter(f=>f.lives>0);

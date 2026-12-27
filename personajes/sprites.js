@@ -106,7 +106,34 @@ function baseFighter(p,x,y,scale,dir,pose,phase,t,flash,buffed,f){
    const push=Math.sin(Math.PI*(phase-.16)/.6);
    nalaDx=10*push;nalaRot=.14*push
   }
+ }else if(scale===2){
+  // Fluid anticipation, lunge stretch, and impact polish for Joel, Carlo, Carmen & Maruca!
+  if(['jab','cross','hook','serve'].includes(pose)){
+   if(phase<.16){const u=phase/.16;nalaDx=-5*u;nalaSy=1-.06*u;nalaSx=1+.05*u}
+   else if(phase<=.78){
+    const push=Math.sin(Math.PI*(phase-.16)/.62);
+    nalaDx=push*(pose==='hook'||pose==='serve'?14:pose==='cross'?11:8);
+    nalaSx=1+push*.09;nalaSy=1-push*.04;nalaRot=push*(pose==='hook'?.06:.03)
+   }
+  }else if(pose==='rise'){
+   if(phase<.16){nalaDy=4*(phase/.16);nalaSy=.93;nalaSx=1.06}
+   else if(phase<=.78){
+    const push=Math.sin(Math.PI*(phase-.16)/.62);
+    nalaDy=-12*push;nalaRot=-.10*push;nalaSy=1+push*.09;nalaSx=1-push*.04
+   }
+  }else if(pose==='lowKick'||pose==='sweep'){
+   if(phase>=.14&&phase<=.78){
+    const push=Math.sin(Math.PI*(phase-.14)/.64);
+    nalaDx=11*push;nalaSx=1+push*.08;nalaSy=1-push*.05;nalaRot=.07*push
+   }
+  }else if(pose==='jump'){
+   const up=f?Math.max(0,Math.min(1,-f.vy/450)):.5;
+   nalaSy=1+.07*up;nalaSx=1-.05*up
+  }else if(pose==='hurt'){
+   nalaDx=Math.sin(t*56)*3;nalaRot=f?Math.max(-.22,Math.min(.22,(f.vx||0)*dir*.0005)):.08
+  }
  }
+ const atkSwoosh=scale===2&&p.id!==2&&['jab','cross','hook','rise','lowKick','sweep','serve'].includes(pose)&&phase>=.18&&phase<=.68;
  ctx.save();ctx.translate(Math.round(x+nalaDx*dir),Math.round(y+nalaDy));ctx.scale(dir*spinScale*nalaSx,nalaSy);
  if(nalaRot)ctx.rotate(nalaRot);
  if(p.id===3&&['walk','taunt'].includes(pose)){
@@ -124,6 +151,21 @@ function baseFighter(p,x,y,scale,dir,pose,phase,t,flash,buffed,f){
  }
  if(buffed){ctx.shadowBlur=15;ctx.shadowColor='#ffbf27'}
  drawWithFlash(flash,()=>ctx.drawImage(img,sx,sy,w,h,-pivot*k,-h*k,w*k,h*k),1);
+ if(atkSwoosh){
+  const su=(phase-.18)/.50,fade=1-su*.8,col=['#ffd338','#71dbff','#ffb478','#f6a1e2','#89dbff'][p.id]||paper;
+  ctx.save();ctx.globalAlpha=.68*fade;ctx.lineCap='round';
+  if(pose==='rise'){
+   ctx.strokeStyle=col;ctx.lineWidth=5;ctx.beginPath();ctx.arc(8,-88,58,-1.65+su*.4,-.45+su*.4);ctx.stroke();
+   ctx.strokeStyle=paper;ctx.lineWidth=2;ctx.beginPath();ctx.arc(10,-88,54,-1.55+su*.4,-.55+su*.4);ctx.stroke()
+  }else if(pose==='lowKick'||pose==='sweep'){
+   line(ctx,16+su*14,-16,74+su*12,-14,col,4.5);line(ctx,24+su*14,-16,78+su*12,-14,paper,2)
+  }else{
+   const cy=pose==='hook'?-88:-80,rad=pose==='hook'||pose==='serve'?62:52;
+   ctx.strokeStyle=col;ctx.lineWidth=5;ctx.beginPath();ctx.arc(16,cy,rad,-.55+su*.25,.42+su*.25);ctx.stroke();
+   ctx.strokeStyle=paper;ctx.lineWidth=2;ctx.beginPath();ctx.arc(20,cy,rad-4,-.48+su*.25,.35+su*.25);ctx.stroke()
+  }
+  ctx.restore()
+ }
  ctx.restore()
 }
 function portrait(p,x,y,w,h,skin=0){

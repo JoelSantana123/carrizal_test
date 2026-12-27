@@ -169,7 +169,8 @@ function hsvToRgb(h,s,v){
 
 const recolorCache=new WeakMap();
 function skinSheet(img,id,role=''){
- const w=img?.naturalWidth||img?.width,h=img?.naturalHeight||img?.height;
+ if(!img||('complete' in img&&!img.complete))return img;
+ const w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;
  if(!w||!h)return img;
  const s=clampSkin(id,_drawSkin);
  if(!s)return img;

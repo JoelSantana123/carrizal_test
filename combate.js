@@ -43,17 +43,53 @@ function brain(f,b,dt){
  f.axis=d>(lvl>=2?52:64)?toward:0;
  const use=n=>f.queue.push({n,until:elapsed+.16});
  if(f.stun||f.move||f.lag)return;
- // Hard / Boss CPU reacts to incoming enemy projectiles (shield or jump over!)
- if(lvl>=2&&f.ground&&!f.carrying&&shots.some(s=>s.owner&&enemies(f,s.owner)&&Math.abs(s.x-f.x)<125&&Math.abs(s.y-(f.y-64))<72)){
+ // Hard / Boss CPU reacts to incoming enemy projectiles (shield, jump, or José Daniel Dimensional Cape ambush!)
+ if(lvl>=2&&f.ground&&!f.carrying&&shots.some(s=>s.owner&&enemies(f,s.owner)&&Math.abs(s.x-f.x)<135&&Math.abs(s.y-(f.y-64))<72)){
+  if(f.p.id===14&&!f.cd[3]&&r<.48){use(10);return}
   if(r<(lvl===3?.55:.32)){f.block=.22;return}
   if(r<(lvl===3?.82:.55)&&f.jumps){use(2);return}
+ }
+ // Hard / Boss CPU smart ledge edgeguarding (stands near ledge, pressures with charge/projectiles instead of walking off!)
+ if(lvl>=2&&stage!==1&&f.ground===decks[0]&&!f.carrying&&(b.ledge||b.x<decks[0][0]-8||b.x>decks[0][1]+8)){
+  const edgeX=b.x<320?decks[0][0]+26:decks[0][1]-26;
+  const distEdge=edgeX-f.x;
+  if(Math.abs(distEdge)>32){f.axis=Math.sign(distEdge);return}
+  f.axis=0;f.face=b.x<320?-1:1;
+  if(b.ledge&&r<(lvl===3?.55:.34)){
+   f.cpuCharge={start:elapsed,duration:.22+Math.random()*.28,zone:r<.35?'down':'side',dir:f.face};return
+  }
+  if(!b.ledge&&r<(lvl===3?.46:.28)){
+   const zIdx=f.p.id===14?0:f.p.id===13?2:f.p.id===12?0:f.p.id===10?2:0;
+   if(!f.cd[zIdx]){use(7+zIdx);return}
+  }
+  return
+ }
+ // Character-specific airborne & tactical combos (José Daniel Toon Link Dair, Belén Stone/Whip, Moya safe Scooter/GTA Hub!)
+ if(f.p.id===14){
+  if(!f.ground&&d<64&&b.y>f.y+36&&r<(lvl>=2?.78:.48)){
+   f.queue.push({n:4,a:{dir:toward||f.face,zone:'down',axis:toward},until:elapsed+.14});return
+  }
+  if(f.ground&&lvl>=1&&d>105&&d<235&&!f.cd[3]&&r<(lvl>=2?.34:.16)){use(10);return}
+  if(f.ground&&d>150&&d<330&&!f.cd[0]&&r<.38){use(7);return}
+ }
+ if(f.p.id===13){
+  const safeScooter=(toward>0&&f.x<decks[0][1]-165)||(toward<0&&f.x>decks[0][0]+165);
+  if(f.ground&&d>110&&d<240&&!f.cd[0]&&safeScooter&&r<.36){use(7);return}
+  if(f.ground&&d<165&&!f.cd[3]&&r<.30){use(10);return}
+ }
+ if(f.p.id===12){
+  if(f.cameraMode&&d<340&&Math.abs(f.y-b.y)<95){use(4);return}
+  if(f.ground&&d>100&&d<195&&!f.cd[0]&&r<(lvl>=2?.46:.28)){use(7);return}
+ }
+ if(lvl>=2&&!f.ground&&d<86&&Math.abs(f.y-b.y)<68&&r<.52){
+  const aZone=b.y<f.y-28?'up':b.y>f.y+34?'down':'side';
+  f.queue.push({n:4,a:{dir:toward||f.face,zone:aZone,axis:toward},until:elapsed+.14});return
  }
  if(f.ground&&d<105&&!f.carrying&&r>(lvl===0?.92:lvl===1?.78:lvl===2?.70:.62)&&Math.abs(f.y-b.y)<110){
   const zone=b.y<f.y-48?'up':r>.92?'down':'side';
   f.cpuCharge={start:elapsed,duration:(lvl>=2?.18:.25)+Math.random()*(lvl>=2?.42:.69),zone,dir:toward||f.face};
   f.axis=0;return
  }
- if(f.p.id===12&&f.cameraMode&&d<340&&Math.abs(f.y-b.y)<95){use(4);return}
  if(f.p.id===9){
   if(f.plushReady&&d<240&&Math.abs(f.y-b.y)<95){use(4);return}
   if(!f.plushReady&&!f.cd[3]&&shots.some(s=>s.owner!==f&&Math.abs(s.x-f.x)<155&&Math.abs(s.y-(f.y-60))<90)&&r<.65){use(10);return}
@@ -440,7 +476,11 @@ function impact(f,b,m,dir,hitY){
 function tick(dt){
  if(burst?.final){
   elapsed+=dt;shake*=Math.exp(-12*dt);
-  if(elapsed-burst.at>=.8){winner=competitors()[0]||null;sound('win');change('ko')}
+  if(elapsed-burst.at>=.8){
+   winner=competitors()[0]||null;
+   if(online()&&!net.side&&winner&&typeof kothRecordWinner==='function')kothRecordWinner(winner.i);
+   sound('win');change('ko')
+  }
   return
  }
  if(countdown>0){
@@ -460,7 +500,7 @@ function tick(dt){
  blows=blows.filter(e=>elapsed-e.at<e.life);
  elapsed+=dt;shake*=Math.exp(-12*dt);
  if(mode==='training')lab.areas=[];
- if(held&&!mine())autoRelease();
+ if(held&&(!online()||!net.side))autoRelease();
  const active=competitors(),previous=players.map(f=>f.x);
  for(const f of active){
   f.pausedHit=f.stop>0;
@@ -633,12 +673,19 @@ function arena(t){
  const comboY=f.p.id===5||f.p.id===9||f.p.id===12&&f.cameraMode?72:f.p.id===3?(f.crutch?73:90):51;
  if(f.combo>=2){plaque(x+84,comboY,114,18,ink);label(f.combo+' GOLPES',x+84,comboY+6,1,col)}
  }
- if(burst&&t-burst.at<1)banner((online()?'J'+(burst.i+1):burst.i?'CPU':'J1')+' FUERA!',14);
- else if((mode==='training'||t<3)&&!dunking){plaque(320,14,194,22,ink);label(mode==='training'?'ENTRENAMIENTO / SIN LÍMITE':'3 VIDAS / EXPULSA AL RIVAL',320,21,1,paper)}
+ if(burst&&t-burst.at<1)banner((online()?slotName(burst.i):burst.i?'CPU':'J1')+' FUERA!',14);
+ else if((mode==='training'||t<3)&&!dunking){plaque(320,14,194,22,ink);label(mode==='training'?'ENTRENAMIENTO / SIN LÍMITE':kothActive()?kothSpecLabel():'3 VIDAS / EXPULSA AL RIVAL',320,21,1,kothActive()?gold:paper)}
  players.forEach(skillHud);if(!burst?.final)players.forEach(offscreen);
- footer('A D MOVER   ESPACIO SALTO   CLIC GOLPE   MAYÚS + CLIC ESPECIAL   ESC PAUSA');
- if(tactile)updatePad(players[mine()]);
- aimHud(players[mine()]);if(mode==="training"&&!visible.some(f=>f.move?.name==="dunk"))labHud()
+ if(isKothSpectator()){
+  plaque(320,305,410,22,ink,gold);
+  label(kothSpecLabel(),320,312,1,gold);
+  footer('ESPECTADOR REY DE LA PISTA   /   ESC PAUSA')
+ }else{
+  footer('A D MOVER   ESPACIO SALTO   CLIC GOLPE   MAYÚS + CLIC ESPECIAL   ESC PAUSA');
+  const meF=players[mine()];
+  if(meF){if(tactile)updatePad(meF);aimHud(meF)}
+ }
+ if(mode==="training"&&!visible.some(f=>f.move?.name==="dunk"))labHud()
 }
 
 

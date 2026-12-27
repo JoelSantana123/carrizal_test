@@ -129,14 +129,20 @@ const albaFrames=[
 const albaAtlases=[];
 function albaAtlas(i){
  const img=albaSheets[i];
- if(!img.naturalWidth)return null;
+ if(!img||!img.complete||!img.naturalWidth)return null;
  if(!albaAtlases[i]){
   // Descartar el velo semitransparente entre poses una única vez.
   const g=layer(1254,1254);
   g.drawImage(img,0,0,1254,1254);
   try{
    const pixels=g.getImageData(0,0,1254,1254),d=pixels.data;
-   for(let j=3;j<d.length;j+=4)d[j]=(d[j]-118)*2.65;
+   let hasPixels=false;
+   for(let j=3;j<d.length;j+=4){
+    const v=(d[j]-118)*2.65;
+    d[j]=v;
+    if(v>24)hasPixels=true
+   }
+   if(!hasPixels)return null;
    g.putImageData(pixels,0,0)
   }catch{
    g.globalCompositeOperation='destination-in';

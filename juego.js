@@ -58,7 +58,7 @@ function list(){
  case 'waiting':return ['Cambiar luchador'];
  case 'home':return main;
  case 'pause':return mode==='training'?labList():online()?['Continuar','Cambiar luchador','Controles','Salir de la sala']:['Continuar','Reiniciar','Controles','Menú principal'];
- case 'ko':return online()?['Revancha','Cambiar luchador','Salir de la sala']:['Revancha',party()?'Cambiar combate':'Cambiar luchador','Menú principal'];
+ case 'ko':return online()?(kothActive()?['Siguiente duelo','Cambiar luchador','Salir de la sala']:['Revancha','Cambiar luchador','Salir de la sala']):['Revancha',party()?'Cambiar combate':'Cambiar luchador','Menú principal'];
  case 'settings':return ['Sonido '+(enabled?'ON':'OFF'),'Vibración '+(vibeOn?'ON':'OFF'),'Controles','Configurar mando','Pantalla completa','Música '+musicLevel*25+'%','Volver'];
  case 'padconfig':return typeof padConfigRows==='function'?padConfigRows():[];
  case 'stage':return stageNames;
@@ -134,6 +134,9 @@ window.addEventListener('keydown',e=>{
  if(k.startsWith('Arrow')||k==='Space'||k==='Enter')e.preventDefault();
  if(e.repeat)return;
  if(k==='Escape'){back();return}
+ if(online()&&net.paired&&['room','select','ko'].includes(page)&&/^Digit[1-6]$/.test(k)){
+  sendQuickChat(Number(k[5])-1);return
+ }
  if(mode==='training'&&page==='pause'&&k==='KeyM')return labChange(9);
  if(mode==='training'&&page==='fight'&&labKey(k))return;
  if(mode==='training'&&page==='pause'&&cursor>=2&&cursor<=6&&['ArrowLeft','ArrowRight'].includes(k)){labChange(cursor,k==='ArrowLeft'?-1:1);sound('nav');return}
@@ -361,10 +364,22 @@ function render(t){
  case 'padconfig':drawPadConfig(t);break;
  case 'fight':arena(elapsed);break;
  case 'ko':case 'pause':
- if(page==='ko'&&(party()||players.length>2||teams()))return partyResult(t);
+ if(page==='ko'&&(party()||players.length>2||teams())){
+  partyResult(t);
+  if(online()){
+   for(let s=0;s<4;s++)if(net.humans[s])drawChatBubble(s,110+s*140,48);
+   drawQuickChatBar(308);
+  }
+  return
+ }
  if(page==='ko')backdrop(t);else arena(elapsed);rect(ctx,0,0,640,336,'#070d24ad');
  if(page==='pause'&&mode==='training'){banner('ENTRENAMIENTO',10);buttons(47,310,29);footer('ENTER CAMBIAR   /   ESC CONTINUAR');break}
- banner(page==='pause'?'PAUSA':!winner?'EMPATE':'KO! GANA '+winner.p.name+(winner.i&&mode==='cpu'?' CPU':' J'+(winner.i+1)),65);
+ const koWinTag=online()&&kothActive()&&net.koth.lastWinner>=0?' J'+(net.koth.lastWinner+1):(winner?.i&&mode==='cpu'?' CPU':' J'+((winner?.i||0)+1));
+ banner(page==='pause'?'PAUSA':!winner?'EMPATE':'KO! GANA '+winner.p.name+koWinTag,page==='ko'&&online()&&kothActive()?28:65);
+ if(page==='ko'&&online()&&kothActive()){
+  plaque(320,66,430,22,ink,gold);
+  label('SIGUIENTE: '+kothSpecLabel(),320,73,1,gold)
+ }
  if(page==='ko'){
  players.forEach(f=>{
  const won=f===winner,x=f.i?522:118;
@@ -374,9 +389,13 @@ function render(t){
  label(f.p.short||f.p.name,x,282,1,won?gold:paper,'center',1);
  label('KO '+(f.stats?.kos||0)+' / DANO '+(f.stats?.dmg||0)+'%',x,295,1,paper);
  label('MAX COMBO '+(f.stats?.maxCombo||0),x,307,1,blue)
- })
+ });
+ if(online()){
+  for(let s=0;s<4;s++)if(net.humans[s])drawChatBubble(s,118+s*135,104);
+  drawQuickChatBar(312)
  }
- buttons(122,232,37);footer();break;
+ }
+ buttons(page==='ko'&&online()&&kothActive()?102:122,232,37);footer(page==='ko'&&online()?'1-6 CHAT RAPIDO    ENTER ACEPTAR    ESC CAMBIAR':undefined);break;
  case 'exit':
  backdrop(t);sheet(125,94,390,164);label('Hasta otra!',320,124,3,gold,'center',1);
  label('Puedes cerrar esta pestaña.',320,170);buttons(202);footer();break

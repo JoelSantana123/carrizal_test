@@ -77,16 +77,20 @@ function actionSprite(p,x,y,scale,dir,pose,a,t,flash,buffed,f){
  if(p.id!==5&&pose==='brake')return stepSprite(p,x,y,scale,dir,'walk',f.walk,flash,f);
  ctx.save();ctx.translate(x,y);ctx.scale(dir,1);
  const id=p.id,h=p.scale2||(id?149:140),col=f.i?blue:gold;
- let frame=pose,phase=a,offset=0,turn=0;
- if(pose==='land'||pose==='brake'){
-  frame=pose==='land'&&a>.66?'idle':'duck';
-  turn=pose==='brake'?-.11:0
+ let frame=pose,phase=a,offset=0,turn=0,sxS=1,syS=1;
+ if(pose==='land'){
+  const q=1-saturate(a);
+  frame=a>.66?'idle':'duck';
+  syS=1-.15*q;sxS=1+.13*q
+ }else if(pose==='brake'){
+  frame='duck';turn=-.14;syS=.94;sxS=1.05
  }else if(pose==='doubleJump'){
-  frame='jump';turn=-.22*(1-a);
+  frame='jump';turn=-.22*(1-a);syS=1+.09*(1-a);sxS=1-.06*(1-a);
   ctx.strokeStyle=paper;ctx.lineWidth=3*(1-a)+.5;ctx.beginPath();
   ctx.ellipse(0,8+60*a,16+42*a,4+6*a,0,0,Math.PI*2);ctx.stroke()
  }else if(pose==='fall'){
-  frame='jump';turn=.12
+  const dv=f?saturate((f.vy||0)/620):.4;
+  frame='jump';turn=.10+.05*dv;syS=1+.05*dv;sxS=1-.04*dv
  }else{
   if(a<.21){frame='walk';phase=.31;turn=.09}
   else if(a<.69){
@@ -94,7 +98,7 @@ function actionSprite(p,x,y,scale,dir,pose,a,t,flash,buffed,f){
    for(let i=0;i<3;i++)line(ctx,-115+(a-.21)*83,-h*.52-18+i*19,-24,-h*.52-18+i*19,i===1?paper:col,4)
   }else{frame=a<.84?'guard':'idle';phase=0}
  }
- ctx.translate(0,offset);ctx.rotate(turn);
+ ctx.translate(0,offset);ctx.scale(sxS,syS);ctx.rotate(turn);
  if(id===6&&['charge','powerHit','dashHit'].includes(pose))litaSprite(0,0,scale,1,pose,a,t,flash,f);
  else baseFighter(p,0,0,scale,1,frame,phase,t,flash,buffed,f);
  ctx.restore()
