@@ -14,7 +14,7 @@ function makePlayer(i,lives=3,prevStats=null){
  crutch:true,crutchHits:0,crutchCd:0,cornetto:mode==='training'?100:0,gliding:false,glideReady:false,pharma:0,pharmaAmmo:0,pharmaCd:0,plushFill:0,plushReady:false,cameraMode:false,
  ledge:null,ledgeTime:0,ledgeMax:0,ledgeCd:0,ledgeLock:0,ledgeRegrab:false,ledgeCpu:0,
  climb:null,carrying:false,load:0,stop:0,flight:null,recoil:0,lag:0,land:0,brake:0,jumpFX:0,stride:0,chargeDir:'side',reaction:1,hitBy:null,lastHitBy:null,pausedHit:false,smokeAt:0,notice:'',
- parryUntil:0,respawnPlat:0,
+ parryUntil:0,respawnPlat:0,jdEnchant:0,
  recentMoves:[],stats:prevStats||{dmg:0,kos:0,maxCombo:0}}
 }
 function startFight(){
@@ -135,7 +135,7 @@ function updateFighter(f,b,dt){
  const cpu=cpuSlot(f.i),r=remote(f),rem=r?remoteOf(f):null;
  const key=n=>r?(n===6&&rem.guard):!cpu&&keys.has(controls[n]);
  const hadCrutchCd=f.crutchCd>0,hadPharma=f.pharma>0;
- for(const k of ['stain','stun','hit','chain','comboTime','block','flair','blessing','buff','display','rush','slow','inv','drop','dodge','panicCd','meteorCd','crutchCd','pharma','pharmaCd','ledgeCd','shieldStun','jumpHold','respawnPlat'])f[k]=Math.max(0,f[k]-dt);
+ for(const k of ['stain','stun','hit','chain','comboTime','block','flair','blessing','buff','display','rush','slow','inv','drop','dodge','panicCd','meteorCd','crutchCd','pharma','pharmaCd','ledgeCd','shieldStun','jumpHold','respawnPlat','jdEnchant'])f[k]=Math.max(0,f[k]-dt);
  if(f.p.id===3&&hadCrutchCd&&!f.crutchCd&&!f.crutch){
  f.crutch=true;f.crutchHits=0;notice(f,'MULETA LISTA!',1.2);sound('ok')
  }
@@ -177,6 +177,7 @@ function updateFighter(f,b,dt){
  if(f.move?.name==='slide')albaCancel(f,cpu);
  if(f.move?.dunkLink)tryAlbaDunk(f,cpu);
  if(f.p.id===7&&!f.stun&&f.move?.name==='serveTray'&&f.queue[0]?.n===7&&dropTray(f))f.queue.shift();
+ if(f.p.id===14&&!f.stun&&f.queue[0]?.n===7&&jdPearlTeleport(f))f.queue.shift();
  if(f.move?.name==='instaStone')belenStoneCancel(f,cpu);
  if(f.move?.name==='moyaScooter')moyaScooterCancel(f,cpu);
  if(f.move?.name==='rescue')updateRescue(f,b,axis,down,dt);
@@ -278,7 +279,7 @@ function updateFighter(f,b,dt){
  }else{
  if(f.ground&&(f.x<f.ground[0]||f.x>f.ground[1]||f.vy<0)){f.ground=null;f.jumps=Math.min(f.jumps,1)}
  if(!f.ground){
- if(recovering(f,11)||recovering(f,14)||f.move?.name==='gale'||jdHidden(f)){/* Velocidad fijada por el vuelo o teletransporte. */}
+ if(recovering(f,11)||recovering(f,14)||f.move?.name==='gale'||jdHidden(f)||f.p.id===14&&f.move?.name==='jdUlt'&&(f.move.stage===0||f.move.stage===1||f.move.stage===2)){/* Velocidad fijada por el vuelo o teletransporte. */}
  else if(f.move?.name==='instaStone'&&f.move.stage===0)f.vy=Math.min(f.vy,20);
  else if(f.move?.name==='instaStone'&&f.move.stage===1)f.vy=880;
  else if(f.p.id===14&&f.move?.name==='aerial3'&&!f.move.bounced){
@@ -412,6 +413,7 @@ function impact(f,b,m,dir,hitY){
    f.gems++;sound('heal');notice(f,'PROTOGEMA '+f.gems+'/3')
   }
  }
+ if(f.p.id===14&&!b.guard&&(m.powered||m.name==='rise'))m=jdApplyEnchant(f,m);
  const weakFist=f.p.id===3&&!f.crutch&&['jab','cross','hook','air','lowKick','aerial1'].includes(m.name);
  const bottle=f.p.id===5&&(m.powered?m.k!==1:isRum(m.name));
  if(bottle&&f.glass)m={...m,damage:Math.ceil(m.damage*1.8),launch:m.launch||!['jab','cross'].includes(m.name)};
@@ -701,7 +703,8 @@ function arena(t){
  if(f.p.id===5)bottleHud(f,x);
  if(f.p.id===9)plushHud(f,x);
  if(f.p.id===12)belenHud(f,x);
- const comboY=f.p.id===5||f.p.id===9||f.p.id===12&&f.cameraMode?72:f.p.id===3?(f.crutch?73:90):51;
+ if(f.p.id===14)jdHud(f,x);
+ const comboY=f.p.id===5||f.p.id===9||f.p.id===12&&f.cameraMode||f.p.id===14&&f.jdEnchant>0?72:f.p.id===3?(f.crutch?73:90):51;
  if(f.combo>=2){plaque(x+84,comboY,114,18,ink);label(f.combo+' GOLPES',x+84,comboY+6,1,col)}
  }
  if(burst&&t-burst.at<1)banner((online()?slotName(burst.i):burst.i?'CPU':'J1')+' FUERA!',14);

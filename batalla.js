@@ -79,7 +79,7 @@ function partyHud(t){
   rect(ctx,x+45,41,(w-58)*f.energy/100,3,f.energy>=100?gold:c);
   rect(ctx,x+45,38,(w-58)*Math.max(0,f.shield)/100,1,paper);
   if(f.lives){
-   const info=f.p.id===12?(f.cameraMode?'CAMARA LISTA!':''):f.p.id===9?(f.plushReady?'OSITO LISTO!':f.plushFill?'OSITO '+f.plushFill+'/3':''):
+   const info=f.p.id===14?(f.jdEnchant>0?'ENCANTADA '+Math.ceil(f.jdEnchant)+'S':''):f.p.id===12?(f.cameraMode?'CAMARA LISTA!':''):f.p.id===9?(f.plushReady?'OSITO LISTO!':f.plushFill?'OSITO '+f.plushFill+'/3':''):
     f.p.id===7?'GEMAS '+(f.armed||f.gems):f.p.id===6?'TORTITAS '+f.cakes:
     f.p.id===5?f.glass?'ROTA '+Math.ceil(f.glass)+' S':'RON '+f.wear+'%':f.p.id===3?'CORNETTO '+Math.floor(f.cornetto)+'%':'';
    if(info){plaque(x+w/2,50,98,14,ink);label(info,x+w/2,54,1,c)}

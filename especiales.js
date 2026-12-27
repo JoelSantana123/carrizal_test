@@ -17,6 +17,7 @@ function skillName(f,i){
  if(f.p.id===9&&i===3&&f.plushReady)return 'Lanzar';
  if(f.p.id===12&&i===2&&f.cameraMode)return 'Guardar';
  if(f.p.id===12&&i===3&&f.move?.name==='instaStone')return 'Salir';
+ if(f.p.id===14&&i===0&&shots.some(s=>s.owner===f&&s.name==='jdPearl'))return 'TP Perla';
  if(f.p.id===14&&i===3&&f.move?.name==='jdCape'&&f.move.stage===1)return 'Tajo!';
  return skillDef(f,i).title
 }
@@ -39,6 +40,7 @@ function cast(f,i){
  if(f.p.id===9&&i===3&&f.plushReady){
   plushThrowBear(f,f.face);return
  }
+ if(f.p.id===14&&i===0&&jdPearlTeleport(f))return;
  if(f.p.id===7){
   if(i===0&&dropTray(f))return;
   if(i===3&&(!f.gems||f.armed)){notice(f,f.armed?'YA CARGADO':'SIN PROTOGEMAS');return}
