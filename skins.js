@@ -133,6 +133,12 @@ const SKINS=[
   {name:'Claude',sw:['#d97757','#2b211e'],hue:18,tint:[217,119,87],amt:.34},
   {name:'Netherite',sw:['#3b3544','#b46bff'],hue:275,tint:[145,92,235],amt:.30},
   {name:'Esmeralda',sw:['#1c6e46','#5ef278'],hue:135,tint:[46,204,113],amt:.32}
+ ],
+ [
+  {name:'Primas',sw:['#df354d','#cdaaff']},
+  {name:'Menta',sw:['#1de1bb','#97e8ff'],hue:155,tint:[42,202,165],amt:.28},
+  {name:'Atardecer',sw:['#ffaf50','#ef5388'],hue:45,tint:[243,125,61],amt:.25},
+  {name:'Noche',sw:['#74adff','#5b59ca'],hue:232,tint:[60,87,203],amt:.26}
  ]
 ];
 
@@ -266,6 +272,8 @@ function prewarmMatchSkins(){
     list.push(belenSheets[0],belenSheets[1]);
    }else if(id===13&&typeof moyaSheets!=='undefined'){
     list.push(moyaSheets[0]);
+   }else if(id===15){
+    list.push(...duoSheets);
    }else if(id===14&&typeof jdSheets!=='undefined'){
     list.push(jdSheets[0],jdSheets[1],jdSheets[2],jdSheets[3]);
    }

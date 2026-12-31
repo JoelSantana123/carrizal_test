@@ -271,16 +271,16 @@ function galleryScreen(t){
  const col=gold;
  backdrop(t);rect(ctx,0,0,640,336,'#13173c66');banner('GALERÍA',15);
  const ids=visibleIds(),nVis=ids.length,who=cursor>=nVis?null:roster[ids[cursor]];
- const names=list(),bw=51;
+ const names=list(),bw=37;
  names.forEach((v,i)=>{
  const fid=ids[i];
  const cols=Math.ceil(names.length/2),row=Number(i>=cols),count=row?names.length-cols:cols;
- const x=320+(i-row*cols-(count-1)/2)*Math.min(52,304/cols),y=53+row*57,sel=i===cursor;
- rect(ctx,x-25,y,bw,55,ink);rect(ctx,x-23,y+2,bw-4,51,sel?col:'#474865');
- if(i<nVis)portrait(roster[fid],x-20,y+4,40,37,previewSkins[fid]);
+ const x=320+(i-row*cols-(count-1)/2)*Math.min(40,310/cols),y=53+row*57,sel=i===cursor;
+ rect(ctx,x-18,y,bw,55,ink);rect(ctx,x-16,y+2,bw-4,51,sel?col:'#474865');
+ if(i<nVis)portrait(roster[fid],x-17,y+4,35,36,previewSkins[fid]);
  else label('?',x,y+9,4,sel?ink:paper,'center',2);
- label(i===nVis?'AZAR':(roster[fid].short||v),x,y+43,1,sel?ink:paper);
- targets.push({x:x-25,y,w:bw,h:55,n:i})
+ menuText(i===nVis?'Azar':roster[fid].short||v,x,y+46,8,sel?ink:paper,'center',34);
+ targets.push({x:x-18,y,w:bw,h:55,n:i})
  });
  if(who){
  sheet(476,100,148,185);label('HABILIDADES',550,115,1,gold);
@@ -312,7 +312,7 @@ function versus(t){
  choices.forEach((n,i)=>{
  let x=i?489:151;
  fighter(roster[n],x,262,3,i?-1:1,'idle',0,t+i,false,false,null,choiceSkins[i]||0);
- plaque(x,269,192,42,ink);label(roster[n].name,x,280,n>=9?2:3,i?blue:gold,'center',2)
+ plaque(x,269,192,42,ink);label(roster[n].name,x,280,n===15?1:n>=9?2:3,i?blue:gold,'center',2)
  });
  label('VS',320,148,9,ink,'center',3);label('VS',320,142,9,orange,'center',3);
  }

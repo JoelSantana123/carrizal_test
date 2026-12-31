@@ -16,7 +16,8 @@ const heavyBook=[
  [['Pico largo',98,15,32,5,8,15],['Despegue',132,14,83,5,10,14],['Rasante',91,14,25,6,9,15]],
  [['Reseña 5★',104,16,34,6,8,15],['Plano Picado',176,15,82,6,10,14],['Corte Bajo',100,15,26,7,9,15]],
  [['Patineteazo',108,16,34,6,8,15],['Salto Conejo',172,15,82,6,10,14],['Taconazo',102,15,26,7,9,15]],
- [['Tajo Diamante',140,18,33,7,9,16],['Corte Ender',188,16,82,6,10,15],['Barrido Diamante',128,16,27,7,9,16]]
+ [['Tajo Diamante',140,18,33,7,9,16],['Corte Ender',188,16,82,6,10,15],['Barrido Diamante',128,16,27,7,9,16]],
+ [['Puño doble',86,14,34,6,9,16],['En punta',145,14,82,6,9,15],['Doble bajo',85,13,26,6,10,16]]
 ];
 const heavyImages=['personajes/potencialado.png','personajes/potenciaalta.png','personajes/potenciabaja.png','personajes/potenciacarga.png'].map(src=>{let img=new Image();img.src=src;return img});
 // Límites, pivote horizontal y altura dibujada. La línea de apoyo se mantiene al cambiar de celda.
@@ -50,9 +51,9 @@ function beginHeavy(f,a,c){
 function driveHeavy(f,m){
  if(m.time<m.start||m.swung)return;
  m.swung=true;
- f.vx=f.face*([410,355,620,260,285,385,285,312,300,340,450,390,375,385,395][f.p.id]*(m.k===0?1:m.k===2?.21:.07))*(.8+.35*m.charge);
+ f.vx=f.face*([410,355,620,260,285,385,285,312,300,340,450,390,375,385,395,428][f.p.id]*(m.k===0?1:m.k===2?.21:.07))*(.8+.35*m.charge);
  if(f.p.id===9)f.vx=f.face*[1,.45,.72][m.k]*(300+300*m.charge);
- dust(f,5+Math.round(6*m.charge));sound(['swing','whizz','bark','swing','whizz','whizz','swing','swing','crujido','roce','whizz','whizz','whizz','whizz','cut'][f.p.id]);
+ dust(f,5+Math.round(6*m.charge));sound(['swing','whizz','bark','swing','whizz','whizz','swing','swing','crujido','roce','whizz','whizz','whizz','whizz','cut','swing'][f.p.id]);
 
 }
 function heavyShape(f,m){
@@ -62,11 +63,11 @@ function heavyShape(f,m){
  const add=(x,h,rad,tip=false)=>zones.push({x:f.x+f.face*x,y:f.y-h,r:rad,tip});
  if(k===1){
   const swing=[1,4,5].includes(id);
-  const x=swing?Math.sin((.5-u)*2.65)*88:[28,0,17,19,0,0,26,10,27,20,29,14,24,24,22][id];
+  const x=swing?Math.sin((.5-u)*2.65)*88:[28,0,17,19,0,0,26,10,27,20,29,14,24,24,22,27][id];
   const h=r-(swing?Math.abs(x)*.55:9);
   add(x*.5,h-52,39);add(x,h,30,true)
  }else if(k===0){
-  const h=[90,95,67,86,66,92,92,90,81,56,71,55,82,84,92][id];
+  const h=[90,95,67,86,66,92,92,90,81,56,71,55,82,84,92,60][id];
   add(r*.42,h-12,32);add(r*.73,h,27);add(r,h,id===4?36:20,true)
  }else{
   add(r*.42,27,32);add(r*.77,24,27);add(r,22,22,true);
@@ -151,7 +152,7 @@ function heavySprite(f,x,y,scale,dir,t){
     ctx.beginPath();ctx.arc(0,-m.range+90,116-j*6,-.36-a*2.4,-.36-a*2.4+1.25);ctx.stroke()
    }
   }else{
-   const cy=k===2?-18:-[90,95,67,86,66,92,92,90,81,56,71,55,82,84,92][id];
+   const cy=k===2?-18:-[90,95,67,86,66,92,92,90,81,56,71,55,82,84,92,60][id];
    ctx.strokeStyle=col;ctx.lineWidth=5;ctx.beginPath();ctx.arc(m.range*.35,cy,m.range*.62,-.55,.55);ctx.stroke();
    for(const j of [-1,1]){
     const off=k===2?15:24;
@@ -167,6 +168,7 @@ function heavySprite(f,x,y,scale,dir,t){
  ctx.restore()
 }
 function basicShapes(f,m){
+ if(f.p.id===15&&m.name!=='air')return [];
  if(m.powered||m.skill!=null||m.row!=null||f.phase<.23||f.phase>.68||
   !['jab','cross','hook','lowKick','air','rise','press','sweep'].includes(m.name))return [];
  const id=f.p.id,reach=id===3?(f.crutch?134:52):id===1&&m.name==='hook'?102:65+f.p.reach;

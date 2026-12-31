@@ -16,7 +16,7 @@ function labSound(){
  }
  unlockMenuAudio();
  const f=players[0];
- const id=['hojas','padel','bark','pillow','mini','cristal','campana','plato','brote','canario','aro','alas','open','tip','cut'][f.p.id];
+ const id=['hojas','padel','bark','pillow','mini','cristal','campana','plato','brote','canario','aro','alas','open','tip','cut','palmas'][f.p.id];
  sound(id);
  if(page==='fight')notice(f,audio?.state==='running'?'SONIDO ON':'ACTIVA AUDIO',.85)
 }

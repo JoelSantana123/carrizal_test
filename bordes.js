@@ -198,6 +198,7 @@ const climbScale=[
  [.51,.46,.44],[.49,.44,.43],[.49,.345,.345],[.49,.49,.49]
 ];
 function hangDepth(f){
+ if(f.p.id===15)return 100;
  if(f.p.id===14)return 146;
  if(f.p.id===13)return 128;
  if(f.p.id===12)return 126;
@@ -225,9 +226,9 @@ function advanceClimb(f,dt){
 function drawGrip(f,side,n,angle,dx=0,dy=0){
  const prevSkin=_drawSkin;_drawSkin=f.skin||0;
  try{
- if(f.p.id===12||f.p.id===13||f.p.id===14){
+ if(f.p.id===12||f.p.id===13||f.p.id===14||f.p.id===15){
   ctx.save();ctx.translate(decks[0][side<0?0:1]-side*dx,300+dy);ctx.rotate(angle);
-  fighter(f.p,0,[f.p.id===14?146:f.p.id===13?128:126,72,12][n],2,-side,['hang','jump','duck'][n],0,0,false,false,f);ctx.restore();return
+  fighter(f.p,0,[f.p.id===15?100:f.p.id===14?146:f.p.id===13?128:126,72,12][n],2,-side,['hang','jump','duck'][n],0,0,false,false,f);ctx.restore();return
  }
  if(f.p.id===10){
   ctx.save();ctx.translate(decks[0][side<0?0:1]-side*dx,300+dy);ctx.rotate(angle);

@@ -35,6 +35,7 @@ function aim(f){
  return {x,y,dir,zone,axis}
 }
 function moveTitle(f,a,charge=0){
+ if(f.p.id===15&&!f.ground&&a.zone==='near')return 'Giro doble';
  if(f.p.id===11&&!f.ground&&a.zone==='near')return 'Remolino';
  if(f.p.id===10&&!f.ground&&a.zone==='near')return 'Doble patada';
  if(f.p.id===12&&f.cameraMode&&!charge)return 'Flash!';
@@ -50,6 +51,7 @@ function moveTitle(f,a,charge=0){
  if(f.p.id===11&&a.zone==='down')return 'Picotazo bajo';
  if(f.p.id===12&&a.zone==='down')return 'Patada baja';
  if(f.p.id===13&&a.zone==='down')return 'Barrida rejilla';
+ if(f.p.id===15&&a.zone==='down')return 'Puño bajo';
  if(f.p.id===14&&a.zone==='up')return 'Espada diamante';
  if(f.p.id===14&&a.zone==='down')return 'Barrida larga';
  if(f.p.id===0&&a.zone==='down')return 'Flexión';
@@ -176,7 +178,7 @@ function directional(f,b,q){
  if(f.p.id===10&&!air&&up&&n===4)return albaRise(f);
  if(!air&&down&&n===4){
   const joelTilt=f.p.id===0,nalaTilt=f.p.id===2,carmenTilt=f.p.id===3,marucaTilt=f.p.id===4,leoTilt=f.p.id===5,litaTilt=f.p.id===6,robTilt=f.p.id===7,starTilt=f.p.id===8,plushTilt=f.p.id===9,albaTilt=f.p.id===10,flockTilt=f.p.id===11,belenTilt=f.p.id===12,moyaTilt=f.p.id===13,jdTilt=f.p.id===14;
-  if(belenTilt||moyaTilt||jdTilt){
+  if(belenTilt||moyaTilt||jdTilt||f.p.id===15){
    f.move={name:'lowKick',duration:.27,time:0,damage:7,launch:false,
     lift:235,stun:.32,knockback:.45,style:'low'};
    f.chain=0;f.duck=false;f.vx=a.dir*185;sound('swing');return
@@ -214,7 +216,7 @@ function directional(f,b,q){
  const combo=!air&&a.zone==='near';
  const step=combo&&f.chain?f.next:0;
  const name=up?'rise':down?'lowKick':air?'air':step===2?'hook':step||a.zone==='side'?'cross':'jab';
- const duration=f.p.id===4&&up?.56:f.p.id===2&&up?.28:air?.32:combo&&step<2?(f.p.id===2?.155:f.p.id===1?.225:f.p.id===3?(f.crutch?.24:.17):f.p.id===4?.20:.178):.33;
+ const duration=f.p.id===15&&combo&&step<2?.225:f.p.id===4&&up?.56:f.p.id===2&&up?.28:air?.32:combo&&step<2?(f.p.id===2?.155:f.p.id===1?.225:f.p.id===3?(f.crutch?.24:.17):f.p.id===4?.20:.178):.33;
  const damage=up?(f.p.id===3?11:f.p.id===2?8:f.p.id<=1?9:11):down||air?10:a.zone==='side'?9:[5,6,f.p.id===9?14:10][step];
  f.move={name,duration,time:0,damage,launch:step===2||up,
  style:up?'rise':down?'low':air?'spin':a.zone==='side'?'straight':'normal',

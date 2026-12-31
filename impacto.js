@@ -1,6 +1,6 @@
 'use strict';
 let blows=[],finish=null,lastZoomAt=-9;
-const bodyWidth=f=>[21,26,27,23,24,23,26,31,22,32,19,29,22,23,24][f.p.id];
+const bodyWidth=f=>[21,26,27,23,24,23,26,31,22,32,19,29,22,23,24,24][f.p.id];
 function stopPair(f,b,frames){
  const seconds=frames/60;
  for(const p of [f,b])p.stop=Math.max(p.stop||0,seconds)
@@ -160,7 +160,7 @@ function drawBlows(t){
 }
 function drawMoveSmear(f){
  const m=f.move;
- if(!m||m.powered||m.skill!=null||f.p.id===14&&['rise','aerial0','aerial1','aerial2','aerial3'].includes(m.name))return;
+ if(!m||m.powered||m.skill!=null||f.p.id===15||f.p.id===14&&['rise','aerial0','aerial1','aerial2','aerial3'].includes(m.name))return;
  const p=m.time/Math.max(.01,m.duration);
  if(p<.18||p>.74)return;
  const air=!f.ground||m.name==='air'||m.name.startsWith('aerial');

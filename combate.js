@@ -117,14 +117,14 @@ function brain(f,b,dt){
  if(f.pharmaCd<=0)carmenFirePharma(f,b.x,b.y-60);
  return
  }
- if(f.ground&&f.energy>=100&&(d<100||f.p.id===1||f.p.id===2&&d<210||f.p.id>=3)){use(11);return}
+ if(f.ground&&f.energy>=100&&(d<100||f.p.id===1||f.p.id===2&&d<210||f.p.id>=3&&(f.p.id!==15||d<135))){use(11);return}
  if(f.p.id===3&&f.ground&&f.cornetto>=100&&f.damage>=24){use(10);return}
  if(f.p.id===4&&f.ground&&shots.some(s=>s.name==='washer'&&!s.launched&&Math.abs(s.x-f.x)<78&&Math.abs(s.y-f.y)<65)){use(4);return}
  if(f.p.id===12&&!f.ground&&f.y<b.y-55&&d<75&&!f.cd[3]&&r<.48){use(10);return}
  if(d<(f.p.id===3&&f.crutch?128:84)&&Math.abs(f.y-b.y)<75){
  if(r<.17)f.block=.24;else if(r>.87&&f.ground&&!f.cd[3])use(10);else use(r<.49?4:5)
  }else if(f.ground&&r<(f.p.id===4?.58:.42)){
- const i=f.p.id===14?(d<130?3:d<220?0:2):f.p.id===13?(d<165?0:r<.58?2:3):f.p.id===12?(d<195?0:r<.62?2:3):f.p.id===11?(d<155&&r<.35?3:b.stain||r<.5?0:2):f.p.id===10?(d<165?0:r<.52?2:3):f.p.id===9?(r<.52?0:2):f.p.id===8?(d>170&&!f.cd[2]&&r<.55?2:0):f.p.id===7?(r<.62?0:2):f.p.id===6?(d>120?2:0):f.p.id===5?(r<.68?0:2):f.p.id===4?(r<.36?0:r<.72?2:3):f.p.id===3?(r<.4?0:r<.78?2:3):f.p.id===2?(d<160&&r<.22?2:r<.5?0:3):f.p.id<=1?(f.damage>55&&r<.09?3:r<.24?2:0):(f.damage>55&&r<.09?2:r<.24?0:1);
+ const i=f.p.id===15?(d<166?0:2):f.p.id===14?(d<130?3:d<220?0:2):f.p.id===13?(d<165?0:r<.58?2:3):f.p.id===12?(d<195?0:r<.62?2:3):f.p.id===11?(d<155&&r<.35?3:b.stain||r<.5?0:2):f.p.id===10?(d<165?0:r<.52?2:3):f.p.id===9?(r<.52?0:2):f.p.id===8?(d>170&&!f.cd[2]&&r<.55?2:0):f.p.id===7?(r<.62?0:2):f.p.id===6?(d>120?2:0):f.p.id===5?(r<.68?0:2):f.p.id===4?(r<.36?0:r<.72?2:3):f.p.id===3?(r<.4?0:r<.78?2:3):f.p.id===2?(d<160&&r<.22?2:r<.5?0:3):f.p.id<=1?(f.damage>55&&r<.09?3:r<.24?2:0):(f.damage>55&&r<.09?2:r<.24?0:1);
  if(!f.cd[i])use(7+i)
  }
 }
@@ -174,6 +174,7 @@ function updateFighter(f,b,dt){
  const down=!!(cpu?f.down:r?rem.down:gp?.active?gp.down:useKb?key(3):false);
  const jumpHeldNow=!!(cpu?f.vy<-200:r?rem.jumpHeld:gp?.active?gp.jumpHeld:useKb?keys.has('Space'):false);
  f.queue=f.queue.filter(q=>q.until>elapsed);
+ if(f.p.id===15&&f.move?.name==='duoRush')duoCancel(f,cpu);
  if(f.move?.name==='slide')albaCancel(f,cpu);
  if(f.move?.dunkLink)tryAlbaDunk(f,cpu);
  if(f.p.id===7&&!f.stun&&f.move?.name==='serveTray'&&f.queue[0]?.n===7&&dropTray(f))f.queue.shift();
@@ -199,7 +200,7 @@ function updateFighter(f,b,dt){
  const q=f.queue.shift(),n=q.n;
  f.guard=false;
  if(!f.ground&&(n===4||n===5)&&down&&q.a&&q.a.zone==='near')q.a={...q.a,zone:'down'};
- const aerial=hasCustomAir(f.p)&&!f.ground&&(n===4||n===5)&&(cpu||f.p.id===10||f.p.id===11||q.a.zone!=="near");
+ const aerial=hasCustomAir(f.p)&&!f.ground&&(n===4||n===5)&&(cpu||f.p.id===10||f.p.id===11||f.p.id===15||q.a.zone!=="near");
  if(q.a&&n!==2&&!aerial)f.face=q.a.dir;
  if(f.carrying&&n!==2){
   if(q.a)f.face=q.a.dir;
@@ -246,6 +247,7 @@ function updateFighter(f,b,dt){
   f.vy*=.68;f.shortHopDone=true
  }
  if(f.move?.name==='spring')springMotion(f,axis,cpu?f.move.time<.56:r?rem.spring:gp?.active?gp.spring:springHeld());
+ if(f.p.id===15&&f.move?.row===3&&f.move.time>.09)f.vy=618;
  if(f.p.id===11&&f.move?.row!=null)flockFlight(f,f.move);
  if(f.p.id===9&&f.move?.row===3&&!f.move.bounced)f.vy=f.move.time<plushWindup?-45:970;
  if(f.move?.skill!=null)skillMotion(f,b);
@@ -364,7 +366,7 @@ function resolveClanks(active){
   const d=Math.sign(b.x-a.x)||1;
   a.vx=-d*235;b.vx=d*235;
   stopPair(a,b,5);
-  sound('metal');sound('block');
+  if(a.p.id===15||b.p.id===15)sound('guardia');else{sound('metal');sound('block')}
   spray((a.x+b.x)/2,(a.y+b.y)/2-72,16,[paper,gold,blue]);
   notice(a,'CHOQUE!',.45);notice(b,'CHOQUE!',.45)
  }
@@ -372,6 +374,7 @@ function resolveClanks(active){
 function strike(f,b){
  if(!b)return;
  const m=f.move;
+ if(f.p.id===15&&m&&!m.powered&&!['air','ledgeAttack'].includes(m.name))return duoStrike(f,b,m);
  if(m?.name==='slide')return albaSlideHit(f,b,m);
  if(m?.row!=null)return airContact(f,b,m);
  if(m?.skill!=null)return skillStrike(f,b);
@@ -446,6 +449,7 @@ function impact(f,b,m,dir,hitY){
  const strong=!weakFist&&(m.launch||m.spike);
  b.flight=null;b.smokeAt=0;b.lag=0;
  if(strong){
+  if(b.p.id===15&&b.partner)b.partner.apart=.56;
   launchVelocity(f,b,stale<1?{...m,knockback:(m.knockback??1)*(0.5+stale*0.5)}:m,dir,damage,protection);
   if(f.p.id===10&&f.move?.name==='rise'&&m.name==='rise'&&!f.move.dunkLink)
    f.move.dunkLink={target:b.i,at:f.move.time}
@@ -528,7 +532,8 @@ function tick(dt){
    for(const q of f.queue)q.until+=dt;
    continue
   }
-  motionTick(f,dt);updateFighter(f,nearestEnemy(f),dt)
+  motionTick(f,dt);updateFighter(f,nearestEnemy(f),dt);
+  if(f.p.id===15)duoFollow(f,dt)
  }
  for(const a of active)for(const b of active){
  if(a.pausedHit||b.pausedHit||a.i>=b.i||!enemies(a,b))continue;
@@ -667,7 +672,7 @@ function arena(t){
  }
  const tagX=f.move?.name==='dunk'?f.x-54*f.face:f.x;
  if(f.stain)drawStain(f);
- const y=f.y-(f.p.id===14?(recovering(f,14)?235:195):f.p.id===11?(f.move?.name==='gale'?245:f.ground&&!f.move?120:162):f.p.id===10?(f.move?.name==='dunk'?97:156):f.p.id===9&&['cage','aerial0','rise','powerHit'].includes(f.pose)?212:f.carrying?309:recovering(f,1)?225:recovering(f,0)?195:f.p.id===2?134:f.p.id===1?184:175);
+ const y=f.y-(f.p.id===15?(f.move?.powered?191:149):f.p.id===14?(recovering(f,14)?235:195):f.p.id===11?(f.move?.name==='gale'?245:f.ground&&!f.move?120:162):f.p.id===10?(f.move?.name==='dunk'?97:156):f.p.id===9&&['cage','aerial0','rise','powerHit'].includes(f.pose)?212:f.carrying?309:recovering(f,1)?225:recovering(f,0)?195:f.p.id===2?134:f.p.id===1?184:175);
  rect(ctx,tagX-23,y,46,22,ink);label(actor(f),tagX,y+4,2,col);
  for(let i=0;i<f.jumps;i++)rect(ctx,tagX-10+i*12,y+23,9,4,paper)
  }

@@ -64,11 +64,12 @@ function cast(f,i){
  f.move={name:s.name,airborne,deck:f.ground,time:0,duration:s.duration,skill:i,stage:0};
  f.cd[i]=s.name==='lift'?0:s.cool;f.chain=0;f.duck=false;f.vx=0;
  if(i===4)f.energy=0;
- notice(f,i===4?(['BARRAS DEL BARRIO','PUNTO DE ORO','LLUVIA DE GALLETAS!','RECETA DE FARMACIA!','LLUVIA DE ARRETRANCOS!','CUBATAZO!','REPIQUE!','IMPACTO!','JARDIN!','PELUCHES!','TRIPLE!','RELEVO!','ESTRENO 5 ESTRELLAS!','ESCUADRON ARCOIRIS!','DEPLOY DIAMANTE!'][f.p.id]||'FINAL'):skillName(f,i),s.duration);
+ notice(f,i===4?(['BARRAS DEL BARRIO','PUNTO DE ORO','LLUVIA DE GALLETAS!','RECETA DE FARMACIA!','LLUVIA DE ARRETRANCOS!','CUBATAZO!','REPIQUE!','IMPACTO!','JARDIN!','PELUCHES!','TRIPLE!','RELEVO!','ESTRENO 5 ESTRELLAS!','ESCUADRON ARCOIRIS!','DEPLOY DIAMANTE!','GRAN PASO!'][f.p.id]||'FINAL'):skillName(f,i),s.duration);
  sound(s.sfx||['swing','engine','open','jump','super','ok'][i])
 }
 function skillMotion(f,b){
  const m=f.move,a=m.time/m.duration;
+ if(f.p.id===15)return duoCast(f,m,a);
  if(f.p.id===14)return jdCast(f,b,m,a);
  if(f.p.id===13)return moyaCast(f,b,m,a);
  if(f.p.id===12)return belenCast(f,b,m,a);
@@ -153,6 +154,7 @@ function advanceShots(dt){
  if(winner)return false;
  const f=s.owner,b=nearestEnemy(f,s);
  s.time+=dt;
+ if(f.p.id===15)return duoCube(s,dt);
  if(f.p.id===14)return jdShot(s,b,dt);
  if(f.p.id===13)return moyaShot(s,b,dt,spawn);
  if(f.p.id===12)return belenShot(s,b,dt,spawn);
@@ -212,6 +214,7 @@ function hurtHeight(f){
 function drawShots(){
  for(const s of shots){
  if(s.name==='bin'||s.name==='spill'){drawBin(s);continue}
+ if(s.owner.p.id===15){drawDuoCube(s);continue}
  if(s.owner.p.id===14){drawJdShot(s);continue}
  if(s.owner.p.id===13){drawMoyaShot(s);continue}
  if(s.owner.p.id===12){drawBelenShot(s);continue}

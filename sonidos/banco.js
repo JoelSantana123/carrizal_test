@@ -47,7 +47,8 @@ const heavySounds=[
  ['talon','talon','talon'], ['pico','alas','alas'],
  ['gancho','gancho','talon'],
  ['gancho','gancho','talon'],
- ['cristal','cristal','cristal']
+ ['cristal','cristal','cristal'],
+ ['gancho','gancho','directo']
 ];
 const aerialSounds=[
  ['gancho','directo','talon','peso'], ['directo','padel','gancho','peso'],
@@ -58,7 +59,8 @@ const aerialSounds=[
  ['talon','talon','talon','talon'], ['alas','pico','alas','peso'],
  ['plastico','patada','talon','peso'],
  ['patada','patada','talon','peso'],
- ['cristal','patada','talon','cristal']
+ ['cristal','patada','talon','cristal'],
+ ['gancho','directo','talon','peso']
 ];
 function hitSfx(f,m,damage,block,strong){
  if(block)return 'guardia';
@@ -72,6 +74,12 @@ function hitSfx(f,m,damage,block,strong){
   return aerialSounds[id][m.row]
  }
  switch(id){
+ case 15:
+  if(n==='duoCube')return 'plastico';
+  if(n==='duoSpin'||n==='aerial4')return 'patada';
+  if(n==='lowKick')return 'directo';
+  if(n==='cross'||n==='jab')return damage<=2?'manopla':'nudillos';
+  break;
  case 0:
   if(n==='hat')return 'roce';
   if(n==='wheel')return 'peso';

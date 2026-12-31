@@ -137,17 +137,13 @@ function selectorKey(k){
  return true
 }
 function moveSelectCursor(dx,dy){
- const nVis=selectableCount(),cols=Math.ceil(nVis/2),total=nVis+1;
- if(dx){
-  cursor=(cursor+dx+total)%total;
- }else if(dy){
-  if(cursor===nVis)cursor=dy>0?cols:0;
-  else{
-   const row=Math.floor(cursor/cols),col=cursor%cols;
-   const nextRow=(row+dy+2)%2;
-   const cand=nextRow*cols+col;
-   cursor=cand<nVis?cand:nVis-1;
-  }
+ const n=selectableCount(),duo=n-1,cols=Math.ceil(duo/2),mid=Math.floor((cols-1)/2);
+ if(dx)cursor=(cursor+dx+n+1)%(n+1);
+ else if(dy){
+  if(cursor===n)cursor=dy>0?cols-1:duo-1;
+  else if(cursor===duo)cursor=dy>0?mid:cols+mid;
+  else if(cursor<cols)cursor=dy<0?duo:Math.min(cursor+cols,duo-1);
+  else cursor=dy>0?duo:cursor-cols
  }
  sound('nav')
 }
@@ -170,10 +166,10 @@ function battleSelect(t){
  const count=choices.length;
  menuPanel(0,0,640,360,'#213367','#090e23');
  menuShape('#101833',0,0,640,0,640,44,0,44);
- menuText(netPlay?'Online '+(net.code||''):party()?'Combate':'Práctica',13,21,20,paper,'left',112);
+ menuText(netPlay?'Online '+(net.code||''):party()?'Combate':'Práctica',13,21,20,paper,'left',netPlay?106:98);
  const rule=(x,w,key,value,id,fn=()=>matchRule(id))=>{
   rect(ctx,x,6,w,31,'#33446b');label(key,x+7,10,1,menuBlue,'left');
-  menuText(value,x+7,28,12,paper,'left',id===3?118:w-19);
+  menuText(value,x+7,28,12,paper,'left',id===3&&!netPlay?100:w-19);
   if(fn){label('>',x+w-9,19,1,menuGold);menuAction(x,5,w,33,fn)}
  };
  if(party()){
@@ -193,28 +189,31 @@ function battleSelect(t){
   rule(450,178,'B / ESCENARIO',stageNames[stage],3);
   ctx.drawImage(mapThumbs[stage],564,7,48,29)
  }
- const cols=Math.ceil(nVis/2),cw=564/cols;
+ const cols=Math.ceil((nVis-1)/2),cw=564/cols;
  const card=i=>{
   const selected=cursor===i,c=color(active),az=i===nVis,fid=az?-1:ids[i];
-  const x=12+(az?564:i%cols*cw),y=51+(az?0:Math.floor(i/cols)*73),w=az?52:cw-3,h=az?143:70;
+  const duo=fid===15,row=az?0:duo?2:Math.floor(i/cols);
+  const rowCount=row===1?nVis-1-cols:cols;
+  const w=az?52:cw-3,h=az?107:52,y=49+row*55;
+  const x=duo?320-w/2:12+(az?564:(i%cols+(cols-rowCount)/2)*cw);
   const border=selected?c:ink;
   rect(ctx,x-2,y-2,w+4,h+4,border);
   menuClip(x,y,w,h);
   menuPanel(x,y,w,h,az?'#505b92':menuColors[fid%menuColors.length],'#141931');
   menuShape('#ffffff21',x,y,x+w*.7,y,x+w*.22,y+h,x,y+h);
-  if(az)menuText('?',x+w/2,y+61,48,paper,'center');
+  if(az)menuText('?',x+w/2,y+44,44,paper,'center');
   else{
-   const size=selected?70+Math.sin(t*4):64;
+   const size=selected?51+Math.sin(t*4):46;
    ctx.imageSmoothingEnabled=true;
    portrait(roster[fid],x+w/2-size*.55,y+1,size*1.1,size,previewSkins[fid]);
    label(String(i+1).padStart(2,'0'),x+5,y+5,1,paper,'left',1);
-   if(!netPlay)choices.forEach((v,j)=>{
-    if(v!==fid||!locked[j])return;
+   if(!netPlay||duo)choices.forEach((v,j)=>{
+    if(v!==fid||!(netPlay?net.picked[j]:locked[j]))return;
     rect(ctx,x+w-17,y+2+j*13,15,12,color(j));label(j+1,x+w-10,y+5+j*13,1,ink)
    })
   }
-  rect(ctx,x,y+h-15,w,15,selected?c:'#0b102ae8');
-  menuText(az?'Azar':roster[fid].short||roster[fid].name,x+w/2,y+h-7,12,selected?ink:paper,'center',w-6);
+  rect(ctx,x,y+h-13,w,13,selected?c:'#0b102ae8');
+  menuText(az?'Azar':roster[fid].short||roster[fid].name,x+w/2,y+h-7,11,selected?ink:paper,'center',w-6);
   ctx.restore();targets.push({x,y,w,h,n:i})
  };
  for(let i=0;i<=nVis;i++)if(i!==cursor)card(i);
@@ -227,24 +226,24 @@ function battleSelect(t){
   const focus=i===active&&(!netPlay?!ready:(!isKothSpectator()&&!chosen));
   const p=chosen?roster[choices[i]]:focus?who:null;
   const skin=chosen?choiceSkins[i]:(who?previewSkins[who.id]:0);
-  rect(ctx,x,202,w,99,focus?c:ink);
-  menuClip(x+2,204,w-4,95);
-  menuPanel(x,203,w,98,chosen||focus?c+'77':'#273253','#141933');
-  menuShape(c+'36',x,204,x+w*.48,204,x+w*.3,299,x,299);
+  rect(ctx,x,218,w,83,focus?c:ink);
+  menuClip(x+2,220,w-4,79);
+  menuPanel(x,219,w,82,chosen||focus?c+'77':'#273253','#141933');
+  menuShape(c+'36',x,220,x+w*.48,220,x+w*.3,299,x,299);
   const title=(netPlay?(isBot?'CPU'+(i+1):(rs===myRoomSlot()?'TÚ (J'+(rs+1)+')':'J'+(rs+1))):slotName(i))+(teams()?' / '+teamName(i):'');
-  rect(ctx,x+2,204,w-4,15,focus||chosen?c:'#364065');
-  label(title,x+9,208,1,focus||chosen?ink:paper,'left');
-  label(isBot?'CPU':chosen?'OK':focus?'ELIGE':'...',x+w-9,208,1,focus||chosen?ink:paper,'right');
+  rect(ctx,x+2,220,w-4,15,focus||chosen?c:'#364065');
+  label(title,x+9,224,1,focus||chosen?ink:paper,'left');
+  label(isBot?'CPU':chosen?'OK':focus?'ELIGE':'...',x+w-9,224,1,focus||chosen?ink:paper,'right');
   if(p){
-   fighter(p,x+w*.26,297,74,i<count/2?1:-1,'idle',0,t+i,false,false,null,skin);
-   menuText(p.short||p.name,x+w*.72,248,count===2?21:15,paper,'center',w*.49);
-   if(count===2)label(p.alias,x+w*.72,266,1,c);
+   fighter(p,x+w*.26,297,60,i<count/2?1:-1,'idle',0,t+i,false,false,null,skin);
+   menuText(p.short||p.name,x+w*.72,256,count===2?21:15,paper,'center',w*.49);
+   if(count===2)label(p.alias,x+w*.72,272,1,c);
    if(chosen)label(isBot&&!net.side?'CLIC = AZAR':skinDef(p.id,skin).name,x+w*.72,285,1,paper)
-  }else menuText('?',x+w/2,258,45,'#9babc8','center');
+  }else menuText('?',x+w/2,267,45,'#9babc8','center');
   ctx.restore();
   if(netPlay&&rs>=0)drawChatBubble(rs,x+w/2,184);
-  if(!netPlay)menuAction(x,202,w,99,()=>editSlot(i));
-  else if(isBot&&!net.side)menuAction(x,202,w,99,()=>{
+  if(!netPlay)menuAction(x,218,w,83,()=>editSlot(i));
+  else if(isBot&&!net.side)menuAction(x,218,w,83,()=>{
    choices[i]=ids[(visiblePosOf(choices[i])+1)%ids.length];choiceSkins[i]=0;sound('nav');broadcastLobby({page:'select'})
   })
  }
