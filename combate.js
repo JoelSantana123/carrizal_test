@@ -700,7 +700,8 @@ function arena(t){
   ctx.globalAlpha=1;if(f.armed)rect(ctx,x+5,53,15*f.armed,2,gold)
  }
  if(f.p.id===6)for(let i=0;i<3;i++)rect(ctx,x+6+14*i,44,11,4,f.blessing||i<f.cakes?gold:'#756457');
- label(f.p.short||f.p.name,x+52,14,1,col,'left',1);
+ if(f.p.id===15)menuText(f.p.short,x+51,17,10,col,'left',43);
+ else label(f.p.short||f.p.name,x+52,14,1,col,'left',1);
  for(let j=0;j<f.lives;j++)rect(ctx,x+52+j*13,29,10,9,col);
  label(f.damage+'%',x+131,17,3,f.damage>=100?'#ff5743':f.damage>=60?gold:paper,'center',1);
  rect(ctx,x+48,44,114*f.shield/100,2,col);

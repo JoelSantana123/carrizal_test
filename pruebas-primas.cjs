@@ -15,6 +15,7 @@ const path=require('node:path');
    let count=0;
    function check(ok,msg){if(!ok)throw Error(msg);count++}
    function steps(n){for(let i=0;i<n;i++)tick(1/120)}
+   check(roster[15].name==='Alexia y Adriana'&&roster[15].short==='Ale y Adri'&&skinDef(15,0).name==='Clásico','Nombre del dúo y aspecto inicial');
    accept(0);
    for(const secret of [true,false]){
     moyaUnlocked=secret;

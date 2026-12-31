@@ -1,6 +1,6 @@
 'use strict';
 const primas={
- id:15,name:'Alexia y Adriana',short:'Primas',alias:'Paso a dos',
+ id:15,name:'Alexia y Adriana',short:'Ale y Adri',alias:'Paso a dos',
  speed:209,jump:465,hp:94,power:1,reach:0,hurtH:100,hurtLow:66,scale2:104,scale3:152,
  stats:[4,6,9,5,8,6,8],
  bio:['F F F da cinco golpes en pareja.','Tras H conecta F o W. Q cambia la líder.','E cubitos. W porté. T gran paso.'],

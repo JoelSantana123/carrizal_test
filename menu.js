@@ -213,7 +213,8 @@ function battleSelect(t){
    })
   }
   rect(ctx,x,y+h-13,w,13,selected?c:'#0b102ae8');
-  menuText(az?'Azar':roster[fid].short||roster[fid].name,x+w/2,y+h-7,11,selected?ink:paper,'center',w-6);
+  const title=az?'Azar':duo?roster[fid].name:roster[fid].short||roster[fid].name;
+  menuText(title,x+w/2,y+h-7,duo?10:11,selected?ink:paper,'center',w-6);
   ctx.restore();targets.push({x,y,w,h,n:i})
  };
  for(let i=0;i<=nVis;i++)if(i!==cursor)card(i);
@@ -236,7 +237,8 @@ function battleSelect(t){
   label(isBot?'CPU':chosen?'OK':focus?'ELIGE':'...',x+w-9,224,1,focus||chosen?ink:paper,'right');
   if(p){
    fighter(p,x+w*.26,297,60,i<count/2?1:-1,'idle',0,t+i,false,false,null,skin);
-   menuText(p.short||p.name,x+w*.72,256,count===2?21:15,paper,'center',w*.49);
+   const fullDuo=p.id===15&&count===2;
+   menuText(fullDuo?p.name:p.short||p.name,x+w*.72,256,fullDuo?16:count===2?21:15,paper,'center',w*.49);
    if(count===2)label(p.alias,x+w*.72,272,1,c);
    if(chosen)label(isBot&&!net.side?'CLIC = AZAR':skinDef(p.id,skin).name,x+w*.72,285,1,paper)
   }else menuText('?',x+w/2,267,45,'#9babc8','center');
